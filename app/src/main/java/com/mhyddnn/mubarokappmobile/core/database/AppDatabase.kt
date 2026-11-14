@@ -10,6 +10,9 @@ import com.mhyddnn.mubarokappmobile.core.sync.SyncQueueEntity
 import com.mhyddnn.mubarokappmobile.feature.plan.data.PlanDao
 import com.mhyddnn.mubarokappmobile.feature.plan.data.PlanEntity
 import com.mhyddnn.mubarokappmobile.feature.plan.data.MasterDataEntity
+import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitDao
+import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitEntity
+import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitMasterEntity
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,13 +38,20 @@ import javax.inject.Singleton
  * destruktif sama sekali.
  */
 @Database(
-    entities = [SyncQueueEntity::class, PlanEntity::class, MasterDataEntity::class],
-    version = 1,
+    entities = [
+        SyncQueueEntity::class,
+        PlanEntity::class,
+        MasterDataEntity::class,
+        VisitEntity::class,
+        VisitMasterEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun syncQueueDao(): SyncQueueDao // data offline
     abstract fun planDao(): PlanDao // data dari server
+    abstract fun visitDao(): VisitDao
+
 }
 
 @Module
@@ -51,7 +61,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        // Sengaja TANPA fallbackToDestructiveMigration: itu menghapus antrean yang belum
+    // Sengaja TANPA fallbackToDestructiveMigration: itu menghapus antrean yang belum
         // terkirim. Ubah schema → wajib tulis Migration (app crash saat dibuka bila lupa, jadi ketahuan di dev).
         Room.databaseBuilder(context, AppDatabase::class.java, "mubarok.db").build()
 
@@ -61,6 +71,9 @@ object DatabaseModule {
 
     @Provides
     fun providePlanDao(db: AppDatabase): PlanDao = db.planDao()
+
+    @Provides
+    fun provideVisitDao(db: AppDatabase): VisitDao = db.visitDao()
 
     /** Di sini (bukan modul terpisah) karena `core/sync` tidak punya modul Hilt sendiri. */
     @Provides
