@@ -48,7 +48,7 @@ fun MenuShortcutCard(
         ) {
             Box(
                 modifier = Modifier
-                    .surface(color = colors.primaryContainer, shape = RoundedCornerShape(16.dp))
+                    .surface(color = colors.primaryContainer, shape = RoundedCornerShape(12.dp))
                     .aspectRatio(1f)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center,

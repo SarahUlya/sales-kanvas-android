@@ -4,10 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.PinDrop
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -28,21 +33,26 @@ import com.mhyddnn.mubarokappmobile.ui.theme.AppTheme
 fun SalesCanvasScreen(
     onMenuClick: (Any) -> Unit,
     onBack: () -> Unit,
+    canReadVisit: Boolean,
 ) {
     AppScaffold(title = "Sales Kanvas", onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(AppTheme.colors.background)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             listOf(
                 Triple("Plan", Icons.Default.EventNote, SalesCanvasRoutes.Plan),
+                Triple("Visit", Icons.Default.PinDrop, SalesCanvasRoutes.Visit),
                 Triple("Penjualan", Icons.Default.ShoppingCart, SalesCanvasRoutes.Sale),
                 Triple("Retur", Icons.Default.SwapHoriz, SalesCanvasRoutes.Return),
                 Triple("Tagihan", Icons.Default.Receipt, SalesCanvasRoutes.Billing),
-            ).chunked(2).forEach { row ->
+            ).filter { (label, _, _) ->
+                label != "Visit" || canReadVisit
+            }.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { (label, icon, route) ->
                         MenuShortcutCard(
@@ -52,8 +62,12 @@ fun SalesCanvasScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    repeat(2 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
+            Spacer(modifier = Modifier.navigationBarsPadding())
         }
     }
 }

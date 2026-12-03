@@ -44,7 +44,7 @@ fun ConfirmDialog(
                     AppTextButton(text = "Batal", onClick = onDismiss)
                     AppTextButton(
                         text = confirmText,
-                        color = if (destructive) AppTheme.colors.error else AppTheme.colors.primary,
+                        color = if (destructive) AppTheme.colors.error else AppTheme.colors.actionPrimary,
                         onClick = { onDismiss(); onConfirm() },
                     )
                 }

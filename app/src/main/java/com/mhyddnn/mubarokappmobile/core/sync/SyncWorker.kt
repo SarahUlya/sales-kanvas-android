@@ -31,7 +31,7 @@ import javax.inject.Singleton
  * tetap jalan walau app ditutup, dan menunggu sendiri sampai ada jaringan.
  */
 @Singleton
-class SyncScheduler @Inject constructor(
+open class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     /**
@@ -41,7 +41,7 @@ class SyncScheduler @Inject constructor(
      * - `KEEP` (start app, tanpa item baru): work yang sudah menunggu dipakai ulang, tidak menambah
      *   rantai satu per buka app.
      */
-    fun schedule(policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
+    open fun schedule(policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             // WorkManager menunggu sampai ada jaringan — tidak perlu cek sinyal manual.
             .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))

@@ -2,27 +2,21 @@ package com.mhyddnn.mubarokappmobile.feature.plan.domain
 
 data class Plan(
     val id: Int,
-    val invoice: String,
+    val date: String?,
     val status: String,
-    val invoiceDate: String?,
-    val departDate: String?,
-    val returnDate: String?,
-    val note: String?,
-    val revision: Int,
-    /** Invoice plan pengganti bila plan ini sudah direvisi. */
-    val revisedTo: String?,
+    val employee: String?,
     val vehicle: String?,
     val marketArea: String?,
-    val personnel: List<PlanPersonnel>,
-    val products: List<PlanProduct>,
-    val kasbon: List<PlanKasbon>,
+    val outlets: List<PlanOutlet>,
 )
 
-data class PlanPersonnel(val name: String, val position: String)
-
-data class PlanProduct(val code: String?, val name: String, val qty: Double)
-
-data class PlanKasbon(val name: String, val price: Long, val qty: Int)
+data class PlanOutlet(
+    val id: Int?,
+    val name: String,
+    val address: String?,
+    val phone: String?,
+    val order: Int?,
+)
 
 /** Pilihan dropdown dari data master. */
 data class PlanOption(val id: Int, val label: String)
@@ -31,8 +25,7 @@ data class PlanMasterData(
     val marketAreas: List<PlanOption>,
     val vehicles: List<PlanOption>,
     val employees: List<PlanOption>,
-    val products: List<PlanOption>,
-    val kasbonTypes: List<PlanOption>,
+    val outlets: List<PlanOption>,
     /** Terisi bila diambil dari HP karena server tak terjangkau (alasannya). */
     val offlineMessage: String? = null,
 )
@@ -59,22 +52,17 @@ data class PendingPlan(
 )
 
 data class NewPlan(
-    val invoiceDate: String,
-    val departDate: String,
-    val returnDate: String?,
-    val marketAreaId: Int,
+    val employeeId: Int,
     val vehicleId: Int,
-    val note: String?,
-    val personnel: List<NewPlanPersonnel>,
-    val products: List<NewPlanProduct>,
-    val kasbon: List<NewPlanKasbon>,
+    val wilayahId: Int,
+    val tanggal: String,
+    val routes: List<NewPlanRoute>,
 )
 
-data class NewPlanPersonnel(val employeeId: Int, val position: String)
-
-data class NewPlanProduct(val productId: Int, val qty: Int)
-
-data class NewPlanKasbon(val typeId: Int, val price: Long, val qty: Int)
+data class NewPlanRoute(
+    val outletId: Int,
+    val order: Int,
+)
 
 /** Perubahan status yang dibuat di HP tapi belum diterima server. */
 data class PendingPlanStatus(
@@ -92,27 +80,15 @@ object PlanStatus {
     const val COMPLETE = "KOMPLIT"
     const val CANCELLED = "BATAL"
 
-    /** `REVISI` sengaja tidak ada: tidak dipakai BE. BE tidak membatasi urutan transisi. */
-    val selectable = listOf(DRAFT, APPROVED, LOADING, COMPLETE, CANCELLED)
+    /** Hanya DRAFT, DISETUJUI, dan BATAL yang diizinkan BE untuk transisi status Plan lewat update-status. */
+    val selectable = listOf(DRAFT, APPROVED, CANCELLED)
 }
 
-/**
- * Status yang ditampilkan: perubahan terbaru yang masih menunggu sinkron, atau status server.
- * [pending] urut terbaru dulu (seperti dari repository).
- */
 fun Plan.displayStatus(pending: List<PendingPlanStatus>): String =
     pending.firstOrNull { it.planId == id && it.failedMessage == null }?.status ?: status
 
-/**
- * Perubahan status yang hilang dari antrean tanpa ditolak = sudah diterima server (item gagal
- * hanya bisa dibuang setelah ditandai gagal, jadi tidak ikut). Urutan sama dengan [displayStatus].
- */
 fun deliveredStatuses(before: List<PendingPlanStatus>, after: List<PendingPlanStatus>): List<PendingPlanStatus> =
     before.filter { p -> p.failedMessage == null && after.none { it.id == p.id } }
 
-/**
- * Pasang status yang sudah diterima server ke plan di layar, agar tidak sempat kembali ke status
- * lama (cache) selama data terbaru dimuat ulang.
- */
 fun Plan.withDelivered(delivered: List<PendingPlanStatus>): Plan =
     delivered.firstOrNull { it.planId == id }?.let { copy(status = it.status) } ?: this

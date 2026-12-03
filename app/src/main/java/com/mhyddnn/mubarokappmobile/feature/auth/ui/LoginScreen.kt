@@ -104,9 +104,9 @@ fun LoginScreen(
                     imageVector = Icons.Default.Dns,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 8.dp),
-                    tint = AppTheme.colors.primary,
+                    tint = AppTheme.colors.actionPrimary,
                 )
-                AppText(text = "Atur Server (Dev)", color = AppTheme.colors.primary, style = AppTheme.typography.labelLarge)
+                AppText(text = "Atur Server (Dev)", color = AppTheme.colors.actionPrimary, style = AppTheme.typography.labelLarge)
             }
         }
     }

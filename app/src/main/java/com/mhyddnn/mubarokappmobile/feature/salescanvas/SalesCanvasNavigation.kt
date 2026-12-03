@@ -1,5 +1,6 @@
 package com.mhyddnn.mubarokappmobile.feature.salescanvas
 
+import androidx.compose.runtime.getValue
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -9,8 +10,19 @@ import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanFormScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanListScreen
 import com.mhyddnn.mubarokappmobile.feature.salescanvas.ui.SalesCanvasPlaceholderScreen
 import com.mhyddnn.mubarokappmobile.feature.salescanvas.ui.SalesCanvasScreen
+import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitDetailScreen
+import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitDetailViewModel
+import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitFormScreen
+import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitListScreen
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitListViewModel
+import com.mhyddnn.mubarokappmobile.feature.salescanvas.ui.SalesCanvasViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 object SalesCanvasRoutes {
+    @Serializable data object Visit
+    @Serializable data object VisitCreate
+    @Serializable data class VisitDetail(val id: Int)
     @Serializable data object Hub
     @Serializable data object Plan
     @Serializable data object PlanCreate
@@ -28,7 +40,14 @@ fun NavGraphBuilder.salesCanvasGraph(navController: NavHostController) {
     val onBack: () -> Unit = { navController.popBackStack() }
 
     composable<SalesCanvasRoutes.Hub> {
-        SalesCanvasScreen(onMenuClick = { navController.navigate(it) }, onBack = onBack)
+        val accessViewModel: SalesCanvasViewModel = hiltViewModel()
+        val canReadVisit by accessViewModel.canReadVisit.collectAsStateWithLifecycle()
+
+        SalesCanvasScreen(
+            onMenuClick = { navController.navigate(it) },
+            onBack = onBack,
+            canReadVisit = canReadVisit,
+        )
     }
     composable<SalesCanvasRoutes.Plan> {
         PlanListScreen(
@@ -62,5 +81,43 @@ fun NavGraphBuilder.salesCanvasGraph(navController: NavHostController) {
     }
     composable<SalesCanvasRoutes.Billing> {
         SalesCanvasPlaceholderScreen(title = "Tagihan", onBack = onBack)
+    }
+    composable<SalesCanvasRoutes.Visit> { backStackEntry ->
+        val viewModel: VisitListViewModel = hiltViewModel(backStackEntry)
+        val accessViewModel: SalesCanvasViewModel = hiltViewModel()
+        val canWriteVisit by accessViewModel.canWriteVisit.collectAsStateWithLifecycle()
+
+        VisitListScreen(
+            onVisitClick = { navController.navigate(SalesCanvasRoutes.VisitDetail(it)) },
+            onAddClick = { navController.navigate(SalesCanvasRoutes.VisitCreate) },
+            onBack = onBack,
+            viewModel = viewModel,
+            canWriteVisit = canWriteVisit,
+        )
+    }
+    composable<SalesCanvasRoutes.VisitDetail> { backStackEntry ->
+        val viewModel: VisitDetailViewModel = hiltViewModel(backStackEntry)
+        val accessViewModel: SalesCanvasViewModel = hiltViewModel()
+        val canWriteVisit by accessViewModel.canWriteVisit.collectAsStateWithLifecycle()
+
+        VisitDetailScreen(
+            onBack = onBack,
+            viewModel = viewModel,
+            canWriteVisit = canWriteVisit,
+        )
+    }
+
+    composable<SalesCanvasRoutes.VisitCreate> {
+        val visitListEntry = navController.getBackStackEntry<SalesCanvasRoutes.Visit>()
+        val visitListViewModel: VisitListViewModel = hiltViewModel(visitListEntry)
+
+        VisitFormScreen(
+            onCreated = {
+                visitListViewModel.refresh()
+                onBack()
+            },
+            onQueued = onBack,
+            onBack = onBack,
+        )
     }
 }

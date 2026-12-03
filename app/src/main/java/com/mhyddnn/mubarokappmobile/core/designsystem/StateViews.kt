@@ -21,7 +21,7 @@ import com.mhyddnn.mubarokappmobile.ui.theme.AppTheme
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AppSpinner(color = AppTheme.colors.primary, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
+        AppSpinner(color = AppTheme.colors.actionPrimary, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
     }
 }
 

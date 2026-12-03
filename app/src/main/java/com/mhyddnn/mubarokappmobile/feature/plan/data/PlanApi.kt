@@ -41,9 +41,6 @@ interface PlanApi {
     @GET("master/employee")
     suspend fun getEmployees(): Response<ApiResponse<List<MasterOptionDto>>>
 
-    @GET("master/product")
-    suspend fun getProducts(): Response<ApiResponse<List<MasterOptionDto>>>
-
-    @GET("master/kasbon-material-type")
-    suspend fun getKasbonTypes(): Response<ApiResponse<List<MasterOptionDto>>>
+    @GET("master/outlet")
+    suspend fun getOutlets(): Response<ApiResponse<List<MasterOptionDto>>>
 }

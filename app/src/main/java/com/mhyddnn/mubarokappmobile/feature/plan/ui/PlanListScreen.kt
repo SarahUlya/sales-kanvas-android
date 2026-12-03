@@ -131,12 +131,19 @@ private fun PlanList(
             items(state.plans, key = { it.id }) { plan ->
                 val pending = state.pending.filter { it.planId == plan.id }
                 ListItemCard(
-                    title = plan.invoice,
-                    subtitle = listOfNotNull(plan.marketArea, plan.vehicle).joinToString(" · ").ifBlank { null },
-                    trailingValue = plan.departDate?.let { Formatters.displayIsoDate(it) },
-                    trailingLabel = "Tgl pergi",
+                    title = "Plan #${plan.id}",
+                    subtitle = listOfNotNull(
+                        plan.employee,
+                        plan.marketArea,
+                        plan.vehicle,
+                    ).joinToString(" · ").ifBlank { null },
+                    trailingValue = plan.date?.let {
+                        Formatters.displayIsoDate(it)
+                    },
+                    trailingLabel = "Tanggal",
                     chips = {
                         StatusChip(PlanStatusUi.status(plan.displayStatus(pending)))
+
                         if (pending.any { it.failedMessage != null }) {
                             StatusChip(text = "Gagal kirim", tone = StatusTone.Danger)
                         } else if (pending.isNotEmpty()) {
@@ -154,7 +161,7 @@ private fun PlanList(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AppSpinner(color = AppTheme.colors.primary, strokeWidth = 2.dp)
+                        AppSpinner(color = AppTheme.colors.actionPrimary, strokeWidth = 2.dp)
                     }
                 }
             }
@@ -217,7 +224,7 @@ private fun PlanListPreview() {
                 state = PlanListUiState(
                     plans = listOf(
                         previewPlan,
-                        previewPlan.copy(id = 2, invoice = "PLN-0002", status = PlanStatus.DRAFT),
+                        previewPlan.copy(id = 2, date = "2026-11-09", status = PlanStatus.DRAFT),
                     ),
                     pending = listOf(
                         PendingPlanStatus(id = "status-1", planId = 2, status = PlanStatus.LOADING, failedMessage = null),

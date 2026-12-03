@@ -34,9 +34,6 @@ import com.mhyddnn.mubarokappmobile.core.designsystem.StatusChip
 import com.mhyddnn.mubarokappmobile.core.designsystem.StatusTone
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PendingPlanStatus
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.Plan
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanKasbon
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanPersonnel
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanProduct
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanStatus
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.displayStatus
 import com.mhyddnn.mubarokappmobile.ui.theme.AppTheme
@@ -107,34 +104,36 @@ private fun PlanDetailContent(
         }
         state.pending.forEach { PendingStatusBanner(it, onRetryPending, onDiscardPending) }
 
-        SectionCard(title = plan.invoice, trailing = { StatusChip(PlanStatusUi.status(status)) }) {
-            LabeledRow("Tgl invoice", plan.invoiceDate?.let { Formatters.displayIsoDate(it) } ?: dash)
-            LabeledRow("Tgl pergi", plan.departDate?.let { Formatters.displayIsoDate(it) } ?: dash)
-            LabeledRow("Tgl kembali", plan.returnDate?.let { Formatters.displayIsoDate(it) } ?: dash)
-            LabeledRow("Market area", plan.marketArea ?: dash)
+        SectionCard(
+            title = "Plan #${plan.id}",
+            trailing = {
+                StatusChip(PlanStatusUi.status(status))
+            },
+        ) {
+            LabeledRow(
+                "Tanggal",
+                plan.date?.let { Formatters.displayIsoDate(it) } ?: dash,
+            )
+            LabeledRow("Karyawan", plan.employee ?: dash)
+            LabeledRow("Wilayah", plan.marketArea ?: dash)
             LabeledRow("Kendaraan", plan.vehicle ?: dash)
-            LabeledRow("Revisi ke", plan.revision.toString())
-            plan.revisedTo?.let { LabeledRow("Direvisi menjadi", it) }
-            plan.note?.let { LabeledRow("Catatan", it) }
         }
 
-        SectionCard(title = "Personil") {
-            if (plan.personnel.isEmpty()) LabeledRow("Personil", dash)
-            plan.personnel.forEach { LabeledRow(it.position, it.name) }
-        }
-
-        SectionCard(title = "Produk") {
-            if (plan.products.isEmpty()) LabeledRow("Produk", dash)
-            plan.products.forEach {
-                // qty Double dari BE (Decimal) → "10" bukan "10.0", "2.5" tetap.
-                LabeledRow(listOfNotNull(it.code, it.name).joinToString(" · "), BigDecimal.valueOf(it.qty).stripTrailingZeros().toPlainString())
-            }
-        }
-
-        if (plan.kasbon.isNotEmpty()) {
-            SectionCard(title = "Kasbon material") {
-                plan.kasbon.forEach {
-                    LabeledRow("${it.name} (${it.qty}×)", Formatters.rupiah(it.price * it.qty))
+        SectionCard(title = "Daftar Outlet") {
+            if (plan.outlets.isEmpty()) {
+                LabeledRow("Outlet", dash)
+            } else {
+                plan.outlets.forEachIndexed { index, outlet ->
+                    LabeledRow(
+                        "Urutan ${outlet.order ?: index + 1}",
+                        outlet.name,
+                    )
+                    outlet.address?.let {
+                        LabeledRow("Alamat", it)
+                    }
+                    outlet.phone?.let {
+                        LabeledRow("No. HP", it)
+                    }
                 }
             }
         }
@@ -193,11 +192,18 @@ private fun PendingStatusBanner(
         NoticeBanner(text = "Status : $label menunggu sinkron.", tone = StatusTone.Warning)
         return
     }
+    val canRetry = pending.status in PlanStatus.selectable
     Column {
-        NoticeBanner(text = "Status : $label ditolak server: $failed", tone = StatusTone.Danger)
+        NoticeBanner(
+            text = if (!canRetry) "Status '$label' sudah tidak didukung server. Silakan buang antrean ini."
+            else "Status : $label ditolak server: $failed",
+            tone = StatusTone.Danger,
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             AppTextButton(text = "Buang", onClick = { onDiscard(pending.id) }, color = AppTheme.colors.error)
-            AppTextButton(text = "Kirim ulang", onClick = { onRetry(pending.id) })
+            if (canRetry) {
+                AppTextButton(text = "Kirim ulang", onClick = { onRetry(pending.id) })
+            }
         }
     }
 }
@@ -205,19 +211,27 @@ private fun PendingStatusBanner(
 /** Contoh data untuk preview layar plan. */
 internal val previewPlan = Plan(
     id = 1,
-    invoice = "PLN-0001",
+    date = "2026-11-06",
     status = PlanStatus.APPROVED,
-    invoiceDate = "2026-11-06",
-    departDate = "2026-11-07",
-    returnDate = "2026-11-10",
-    note = "Rute pagi",
-    revision = 0,
-    revisedTo = null,
+    employee = "Budi",
     vehicle = "B 1234 XY",
     marketArea = "Area Kota",
-    personnel = listOf(PlanPersonnel("Budi", "Sopir"), PlanPersonnel("Sari", "Sales")),
-    products = listOf(PlanProduct("P-001", "Produk A", 10.0), PlanProduct("P-002", "Produk B", 2.5)),
-    kasbon = listOf(PlanKasbon("Solar", price = 150_000, qty = 2)),
+    outlets = listOf(
+        com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanOutlet(
+            id = 1,
+            name = "Toko Sumber Rejeki",
+            address = "Jl. Raya Kudus",
+            phone = "081234567890",
+            order = 1,
+        ),
+        com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanOutlet(
+            id = 2,
+            name = "Toko Makmur",
+            address = "Jl. Pemuda",
+            phone = null,
+            order = 2,
+        ),
+    ),
 )
 
 @Preview(name = "Terang", heightDp = 1100)

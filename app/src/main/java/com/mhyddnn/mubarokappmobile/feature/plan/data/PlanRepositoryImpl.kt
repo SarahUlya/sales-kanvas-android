@@ -65,7 +65,7 @@ class PlanRepositoryImpl @Inject constructor(
         if (result is Result.Success && owner != null) {
             // position global (lintas halaman) agar cache offline tampil dengan urutan server.
             val entities = result.data.items.mapIndexed { i, dto ->
-                PlanEntity(owner, dto.id, position = (page - 1) * limit + i, json = gson.toJson(dto))
+                PlanEntity(owner, dto.idRencana, position = (page - 1) * limit + i, json = gson.toJson(dto))
             }
             // Halaman 1 = snapshot terbaru → ganti total (plan yang hilang di server ikut hilang);
             // halaman berikutnya hanya menambah.
@@ -107,18 +107,17 @@ class PlanRepositoryImpl @Inject constructor(
         ?.let { planDao.master(it) }
         ?.let { gson.fromJson(it.json, PlanMasterCacheDto::class.java).toDomain() }
 
-    /** Lima endpoint master paralel; semua-atau-tidak: satu gagal → Error (cache tidak ditimpa sebagian). */
+    /** Empat endpoint master paralel: market-area, vehicle, employee, outlet. */
     private suspend fun fetchMasterData(): Result<PlanMasterCacheDto> = coroutineScope {
         val results = listOf(
             async { safeApiCall { api.getMarketAreas() } },
             async { safeApiCall { api.getVehicles() } },
             async { safeApiCall { api.getEmployees() } },
-            async { safeApiCall { api.getProducts() } },
-            async { safeApiCall { api.getKasbonTypes() } },
+            async { safeApiCall { api.getOutlets() } },
         ).map { it.await() }
         results.firstOrNull { it is Result.Error }?.let { return@coroutineScope it as Result.Error }
-        val (areas, vehicles, employees, products, kasbon) = results.map { (it as Result.Success).data }
-        Result.Success(PlanMasterCacheDto(areas, vehicles, employees, products, kasbon))
+        val (areas, vehicles, employees, outlets) = results.map { (it as Result.Success).data }
+        Result.Success(PlanMasterCacheDto(areas, vehicles, employees, outlets))
     }
 
     override suspend fun createPlan(plan: NewPlan): Result<CreatePlanOutcome> {

@@ -32,7 +32,7 @@ import com.mhyddnn.mubarokappmobile.ui.theme.AppTheme
  * Beranda
  *
  * Banner: needsRelogin (merah, tombol Login → [onRelogin]) didahulukan; selain itu jumlah data
- * belum terkirim (kuning). Navigasi diserahkan ke pemanggil lewat [onMenuClick] (objek rute).
+ * belum terkirim / gagal (kuning/merah). Navigasi diserahkan ke pemanggil lewat [onMenuClick] (objek rute).
  */
 @Composable
 fun DashboardScreen(
@@ -45,7 +45,8 @@ fun DashboardScreen(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val menus by viewModel.menus.collectAsStateWithLifecycle()
     val needsRelogin by viewModel.needsRelogin.collectAsStateWithLifecycle()
-    val unsyncedCount by viewModel.unsyncedCount.collectAsStateWithLifecycle()
+    val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
+    val failedCount by viewModel.failedCount.collectAsStateWithLifecycle()
     val colors = AppTheme.colors
     val typography = AppTheme.typography
 
@@ -95,9 +96,14 @@ fun DashboardScreen(
                     actionText = "Login",
                     onAction = onRelogin,
                 )
-            } else if (unsyncedCount > 0) {
+            } else if (failedCount > 0) {
                 NoticeBanner(
-                    text = "$unsyncedCount data belum terkirim — dikirim otomatis saat ada sinyal.",
+                    text = "$failedCount data gagal terkirim (ditolak server). Periksa detail untuk kirim ulang atau buang.",
+                    tone = StatusTone.Danger,
+                )
+            } else if (pendingCount > 0) {
+                NoticeBanner(
+                    text = "$pendingCount data belum terkirim — dikirim otomatis saat ada sinyal.",
                     tone = StatusTone.Warning,
                 )
             }

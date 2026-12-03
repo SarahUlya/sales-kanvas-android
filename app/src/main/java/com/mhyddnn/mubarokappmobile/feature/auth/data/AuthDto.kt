@@ -21,16 +21,24 @@ data class LoginData(
  * `data` dari `GET /auth/me`
  */
 data class UserDto(
+    @SerializedName("id_user")
     val id: Int,
+
     val username: String,
     val name: String? = null,
-    @SerializedName("is_active") val isActive: Boolean = true,
+
+    @SerializedName("is_active")
+    val isActive: Boolean = true,
+
     val role: RoleRef? = null,
-    val permissions: List<PermissionRef>? = null,
+
+    val permissions: List<String> = emptyList(),
 )
 
-/** Role user; `id`/`name` dipakai untuk deteksi Super Admin (`isSuperAdminRole`). */
-data class RoleRef(val id: Int, val name: String)
+data class RoleRef(
+    val id: Int,
+    val name: String,
+)
 
 /** Permission */
 data class PermissionRef(val id: Int, val name: String)

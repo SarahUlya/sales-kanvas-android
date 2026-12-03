@@ -10,13 +10,12 @@ class PlanFormTest {
 
     @Test
     fun toNewPlan_missingRequired_errorsUseBackendPaths() {
-        val (plan, errors) = PlanFormUiState(kasbon = listOf(KasbonRow())).toNewPlan()
+        val (plan, errors) = PlanFormUiState(tanggal = "").toNewPlan()
         assertNull(plan)
         assertEquals(
             setOf(
-                "tgl_pergi_kanvas", "market_area_id", "vehicle_id",
-                "salesKanvasPlanPersonil.0.employee_id", "salesKanvasPlanDetail.0.product_id",
-                "salesKanvasKasbonMaterial.0.kasbon_material_type_id", "salesKanvasKasbonMaterial.0.price",
+                "id_karyawan", "id_kendaraan", "id_wilayah", "tanggal",
+                "detailRencana.0.id_outlet",
             ),
             errors.keys,
         )
@@ -25,22 +24,17 @@ class PlanFormTest {
     @Test
     fun toNewPlan_complete_serializesToBackendBody() {
         val state = PlanFormUiState(
-            invoiceDate = "2026-10-25",
-            departDate = "2026-10-26",
-            marketAreaId = 1,
+            employeeId = 3,
             vehicleId = 2,
-            note = "  ",
-            personnel = listOf(PersonnelRow(employeeId = 3, position = "Sopir")),
-            products = listOf(ProductRow(productId = 5, qty = 10)),
-            kasbon = listOf(KasbonRow(typeId = 2, price = 50_000, qty = 1)),
+            marketAreaId = 1,
+            tanggal = "2026-10-26",
+            routes = listOf(RouteRow(outletId = 101, order = 1)),
         )
         val (plan, errors) = state.toNewPlan()
         assertEquals(emptyMap<String, String>(), errors)
         assertEquals(
-            """{"tgl_invoice":"2026-10-25","tgl_pergi_kanvas":"2026-10-26","market_area_id":1,"vehicle_id":2,""" +
-                """"salesKanvasPlanPersonil":[{"employee_id":3,"position":"Sopir"}],""" +
-                """"salesKanvasPlanDetail":[{"product_id":5,"qty":10}],""" +
-                """"salesKanvasKasbonMaterial":[{"kasbon_material_type_id":2,"price":50000,"qty":1}]}""",
+            """{"id_karyawan":3,"id_kendaraan":2,"id_wilayah":1,"tanggal":"2026-10-26",""" +
+                """"detailRencana":[{"id_outlet":101,"urutan":1}]}""",
             Gson().toJson(plan!!.toRequest()),
         )
     }

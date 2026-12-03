@@ -9,11 +9,9 @@ import com.mhyddnn.mubarokappmobile.feature.plan.domain.NewPlan
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PendingPlan
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PendingPlanStatus
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.Plan
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanKasbon
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanMasterData
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanOption
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanPersonnel
-import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanProduct
+import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanOutlet
 
 data class PlanPageDto(
     val items: List<PlanDto>? = null,
@@ -21,100 +19,104 @@ data class PlanPageDto(
 )
 
 data class PlanDto(
-    val id: Int,
-    val invoice: String,
-    val status: String,
-    @SerializedName("tgl_invoice") val tglInvoice: String? = null,
-    @SerializedName("tgl_pergi_kanvas") val tglPergiKanvas: String? = null,
-    @SerializedName("tgl_kembali_kanvas") val tglKembaliKanvas: String? = null,
-    val note: String? = null,
-    val revision: Int? = null,
-    @SerializedName("revisi_to") val revisiTo: String? = null,
-    val vehicle: PlanVehicleDto? = null,
-    val marketArea: PlanNamedDto? = null,
-    val salesKanvasPersonil: List<PlanPersonnelDto>? = null,
-    val salesKanvasPlanDetail: List<PlanProductDto>? = null,
-    val salesKanvasKasbonMaterial: List<PlanKasbonDto>? = null,
+    @SerializedName(value = "id_rencana", alternate = ["id"])
+    val idRencana: Int,
+
+    val tanggal: String? = null,
+    val status: String? = null,
+
+    val karyawan: PlanEmployeeDto? = null,
+    val kendaraan: PlanVehicleDto? = null,
+    val wilayahKanvas: PlanRegionDto? = null,
+
+    val detailRencana: List<PlanRouteDto>? = null,
 )
 
-data class PlanVehicleDto(val name: String? = null, val nopol: String? = null)
-
-data class PlanNamedDto(val name: String? = null)
-
-data class PlanPersonnelDto(val position: String? = null, val employee: PlanNamedDto? = null)
-
-data class PlanProductDto(val qty: Double? = null, val product: PlanProductInfoDto? = null)
-
-data class PlanProductInfoDto(val code: String? = null, val name: String? = null)
-
-data class PlanKasbonDto(
-    val price: String? = null,
-    val qty: Int? = null,
-    val kasbonMaterialType: PlanNamedDto? = null,
+data class PlanEmployeeDto(
+    val nama: String? = null,
 )
 
-/** Satu record master (market area, kendaraan, karyawan, produk, jenis kasbon); field lain diabaikan. */
+data class PlanVehicleDto(
+    @SerializedName("nomor_plat")
+    val nomorPlat: String? = null,
+    val jenis: String? = null,
+)
+
+data class PlanRegionDto(
+    @SerializedName("nama_wilayah")
+    val namaWilayah: String? = null,
+)
+
+data class PlanRouteDto(
+    @SerializedName("id_detail_rencana")
+    val idDetailRencana: Int? = null,
+    @SerializedName("id_outlet")
+    val idOutlet: Int? = null,
+    val urutan: Int? = null,
+    val outlet: PlanOutletDto? = null,
+)
+
+data class PlanOutletDto(
+    @SerializedName("nama_outlet")
+    val namaOutlet: String? = null,
+    val alamat: String? = null,
+    @SerializedName("no_hp")
+    val noHp: String? = null,
+)
+
+/** Satu record master (market area, kendaraan, karyawan, outlet); field lain diabaikan. */
 data class MasterOptionDto(
-    val id: Int,
+    @SerializedName(value = "id", alternate = ["id_karyawan", "id_kendaraan", "id_wilayah", "id_outlet"])
+    val id: Int = 0,
+
+    @SerializedName(value = "name", alternate = ["nama", "nama_outlet", "nama_wilayah"])
     val name: String? = null,
+
     val code: String? = null,
+
+    @SerializedName(value = "nopol", alternate = ["nomor_plat"])
     val nopol: String? = null,
 )
 
 fun MasterOptionDto.toOption(): PlanOption =
     PlanOption(id, listOfNotNull(code, name, nopol).joinToString(" · ").ifBlank { "#$id" })
 
-/** Isi `master_data_cache.json`: respons mentah kelima endpoint master. */
+/** Isi `master_data_cache.json`: respons mentah endpoint master. */
 data class PlanMasterCacheDto(
     val marketAreas: List<MasterOptionDto>? = null,
     val vehicles: List<MasterOptionDto>? = null,
     val employees: List<MasterOptionDto>? = null,
-    val products: List<MasterOptionDto>? = null,
-    val kasbonTypes: List<MasterOptionDto>? = null,
+    val outlets: List<MasterOptionDto>? = null,
 )
 
 fun PlanMasterCacheDto.toDomain(offlineMessage: String? = null): PlanMasterData = PlanMasterData(
     marketAreas = marketAreas.orEmpty().map(MasterOptionDto::toOption),
     vehicles = vehicles.orEmpty().map(MasterOptionDto::toOption),
     employees = employees.orEmpty().map(MasterOptionDto::toOption),
-    products = products.orEmpty().map(MasterOptionDto::toOption),
-    kasbonTypes = kasbonTypes.orEmpty().map(MasterOptionDto::toOption),
+    outlets = outlets.orEmpty().map(MasterOptionDto::toOption),
     offlineMessage = offlineMessage,
 )
 
-/** Body `POST /plan` (endpoint_plan.md §3). Skema BE `strict`: jangan tambah field. */
+/** Body `POST /plan`. Skema BE `strict`: id_karyawan, id_kendaraan, id_wilayah, tanggal, detailRencana. */
 data class CreatePlanRequest(
-    @SerializedName("tgl_invoice") val tglInvoice: String,
-    @SerializedName("tgl_pergi_kanvas") val tglPergiKanvas: String,
-    @SerializedName("tgl_kembali_kanvas") val tglKembaliKanvas: String?,
-    @SerializedName("market_area_id") val marketAreaId: Int,
-    @SerializedName("vehicle_id") val vehicleId: Int,
-    val note: String?,
-    val salesKanvasPlanPersonil: List<PersonnelRequest>,
-    val salesKanvasPlanDetail: List<ProductRequest>,
-    val salesKanvasKasbonMaterial: List<KasbonRequest>,
+    @SerializedName("id_karyawan") val employeeId: Int,
+    @SerializedName("id_kendaraan") val vehicleId: Int,
+    @SerializedName("id_wilayah") val wilayahId: Int,
+    val tanggal: String,
+    val detailRencana: List<DetailRencanaRequest>,
 )
 
-data class PersonnelRequest(@SerializedName("employee_id") val employeeId: Int, val position: String)
-
-data class ProductRequest(@SerializedName("product_id") val productId: Int, val qty: Int)
-
-data class KasbonRequest(
-    @SerializedName("kasbon_material_type_id") val typeId: Int,
-    val price: Long,
-    val qty: Int,
+data class DetailRencanaRequest(
+    @SerializedName("id_outlet") val outletId: Int,
+    val urutan: Int,
 )
 
 fun NewPlan.toRequest(): CreatePlanRequest = CreatePlanRequest(
-    tglInvoice = invoiceDate,
-    tglPergiKanvas = departDate,
-    tglKembaliKanvas = returnDate,
-    marketAreaId = marketAreaId,
+    employeeId = employeeId,
     vehicleId = vehicleId,
-    note = note,
-    salesKanvasPlanPersonil = personnel.map { PersonnelRequest(it.employeeId, it.position) },
-    salesKanvasPlanDetail = products.map { ProductRequest(it.productId, it.qty) },
-    salesKanvasKasbonMaterial = kasbon.map { KasbonRequest(it.typeId, it.price, it.qty) },
+    wilayahId = wilayahId,
+    tanggal = tanggal,
+    detailRencana = routes.map { DetailRencanaRequest(it.outletId, it.order) },
 )
 
 /** Body `PATCH /plan/:id/update-status`. */
@@ -132,30 +134,27 @@ fun PlanPageDto.toPage(): Page<PlanDto> {
 }
 
 fun PlanDto.toDomain(): Plan = Plan(
-    id = id,
-    invoice = invoice,
-    status = status,
-    invoiceDate = tglInvoice,
-    departDate = tglPergiKanvas,
-    returnDate = tglKembaliKanvas,
-    note = note,
-    revision = revision ?: 0,
-    revisedTo = revisiTo,
-    vehicle = vehicle?.let { listOfNotNull(it.name, it.nopol).joinToString(" · ") }?.ifBlank { null },
-    marketArea = marketArea?.name,
-    personnel = salesKanvasPersonil.orEmpty().map {
-        PlanPersonnel(name = it.employee?.name ?: "-", position = it.position ?: "-")
+    id = idRencana,
+    date = tanggal,
+    status = status ?: "DRAFT",
+    employee = karyawan?.nama,
+    vehicle = kendaraan?.let {
+        listOfNotNull(it.nomorPlat, it.jenis)
+            .joinToString(" · ")
+            .ifBlank { null }
     },
-    products = salesKanvasPlanDetail.orEmpty().map {
-        PlanProduct(code = it.product?.code, name = it.product?.name ?: "-", qty = it.qty ?: 0.0)
-    },
-    kasbon = salesKanvasKasbonMaterial.orEmpty().map {
-        PlanKasbon(
-            name = it.kasbonMaterialType?.name ?: "-",
-            price = it.price?.toBigDecimalOrNull()?.toLong() ?: 0L,
-            qty = it.qty ?: 0,
-        )
-    },
+    marketArea = wilayahKanvas?.namaWilayah,
+    outlets = detailRencana.orEmpty()
+        .sortedBy { it.urutan ?: Int.MAX_VALUE }
+        .map { detail ->
+            PlanOutlet(
+                id = detail.idOutlet,
+                name = detail.outlet?.namaOutlet ?: "-",
+                address = detail.outlet?.alamat,
+                phone = detail.outlet?.noHp,
+                order = detail.urutan,
+            )
+        },
 )
 
 private val gson = Gson()
@@ -165,17 +164,16 @@ fun SyncQueueEntity.toPendingPlan(master: PlanMasterData?): PendingPlan {
     val req = gson.fromJson(body, CreatePlanRequest::class.java)
     return PendingPlan(
         id = id,
-        departDate = req.tglPergiKanvas,
-        marketArea = master?.marketAreas?.firstOrNull { it.id == req.marketAreaId }?.label,
+        departDate = req.tanggal,
+        marketArea = master?.marketAreas?.firstOrNull { it.id == req.wilayahId }?.label,
         vehicle = master?.vehicles?.firstOrNull { it.id == req.vehicleId }?.label,
-        note = req.note,
+        note = null,
         failedMessage = error.takeIf { status == SyncQueueEntity.STATUS_FAILED },
     )
 }
 
 /**
- * Path antrean sinkron `plan/{id}/update-status` -> id plan-nya. Bergantung pada format path yang ditulis
- * `PlanRepositoryImpl.updateStatus` — ubah keduanya bersamaan.
+ * Path antrean sinkron `plan/{id}/update-status` -> id plan-nya.
  */
 fun SyncQueueEntity.toPendingPlanStatus(): PendingPlanStatus = PendingPlanStatus(
     id = id,

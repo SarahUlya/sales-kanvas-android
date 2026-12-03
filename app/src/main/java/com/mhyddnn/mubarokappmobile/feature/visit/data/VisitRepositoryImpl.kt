@@ -36,17 +36,36 @@ class VisitRepositoryImpl @Inject constructor(
 
     private fun VisitEntity.toDomain(): Visit = gson.fromJson(json, VisitDto::class.java).toDomain()
 
-    override suspend fun getVisits(page: Int, limit: Int): Result<Page<Visit>> {
-        val result = safeApiCall { api.getVisits(page, limit) }.map { it.toPage() }
-        val owner = owner()
-        if (result is Result.Success && owner != null) {
-            val entities = result.data.items.mapIndexed { i, dto ->
-                VisitEntity(owner, dto.id, position = (page - 1) * limit + i, json = gson.toJson(dto))
-            }
-            // Halaman 1 = snapshot terbaru → ganti total; halaman berikutnya hanya menambah.
-            if (page == 1) dao.replace(owner, entities) else dao.upsert(entities)
+    override suspend fun getVisits(
+        page: Int,
+        limit: Int,
+    ): Result<Page<Visit>> {
+        val response = safeApiCall {
+            api.getVisits(page, limit)
         }
-        return result.map { it.mapItems(VisitDto::toDomain) }
+
+        val owner = owner()
+
+        if (response is Result.Success && owner != null) {
+            val entities = response.data.items.orEmpty().mapIndexed { i, dto ->
+                VisitEntity(
+                    owner,
+                    dto.id,
+                    position = (page - 1) * limit + i,
+                    json = gson.toJson(dto),
+                )
+            }
+
+            if (page == 1) {
+                dao.replace(owner, entities)
+            } else {
+                dao.upsert(entities)
+            }
+        }
+
+        return response.map { dto ->
+            dto.toPage().mapItems(VisitDto::toDomain)
+        }
     }
 
     override suspend fun cachedVisits(): List<Visit> =
@@ -67,7 +86,7 @@ class VisitRepositoryImpl @Inject constructor(
 
     override suspend fun getMasterData(): Result<VisitMasterData> {
         val owner = owner()
-        val fresh = safeApiCall { api.getMarketAreas() }.map { VisitMasterCacheDto(it) }
+        val fresh = safeApiCall { api.getOutlets() }.map { VisitMasterCacheDto(it) }
         if (fresh is Result.Success) {
             owner?.let { dao.upsertMaster(VisitMasterEntity(it, gson.toJson(fresh.data))) }
             return Result.Success(fresh.data.toDomain())
@@ -101,6 +120,9 @@ class VisitRepositoryImpl @Inject constructor(
 
     /** Aman dikirim ulang tanpa Idempotency-Key: BE membalas sukses bila status sudah sama. */
     override suspend fun updateStatus(visitId: Int, status: String) {
+        require(status in VisitStatus.selectable) {
+            "Status '$status' tidak valid untuk Visit. Hanya status ${VisitStatus.selectable} yang diperbolehkan."
+        }
         val owner = checkNotNull(owner()) { "Belum login" }
         syncQueueDao.insert(
             SyncQueueEntity(
@@ -119,6 +141,12 @@ class VisitRepositoryImpl @Inject constructor(
     override val pendingVisits: Flow<List<PendingVisit>> = sessionManager.session.flatMapLatest { s ->
         if (s == null) flowOf(emptyList())
         else syncQueueDao.observe(s.username, KIND_VISIT_CREATE).map { items -> items.map { it.toPendingVisit() } }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val pendingStatuses: Flow<List<PendingVisitStatus>> = sessionManager.session.flatMapLatest { s ->
+        if (s == null) flowOf(emptyList())
+        else syncQueueDao.observe(s.username, KIND_VISIT_STATUS).map { items -> items.map { it.toPendingVisitStatus() } }
     }
 
     override suspend fun retryPending(id: String) {

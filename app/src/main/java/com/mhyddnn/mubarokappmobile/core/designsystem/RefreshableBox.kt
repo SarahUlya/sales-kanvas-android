@@ -110,7 +110,7 @@ fun RefreshableBox(
                     .size(36.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                AppSpinner(color = AppTheme.colors.primary, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                AppSpinner(color = AppTheme.colors.actionPrimary, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         }
     }

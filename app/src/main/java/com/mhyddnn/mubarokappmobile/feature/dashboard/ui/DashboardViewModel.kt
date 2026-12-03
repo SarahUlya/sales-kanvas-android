@@ -47,4 +47,10 @@ class DashboardViewModel @Inject constructor(
     /** Data buatan HP yang belum terkirim ke server (semua fitur, termasuk yang FAILED). */
     val unsyncedCount: StateFlow<Int> = syncQueueStatus.unsyncedCount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val pendingCount: StateFlow<Int> = syncQueueStatus.pendingCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val failedCount: StateFlow<Int> = syncQueueStatus.failedCount
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 }

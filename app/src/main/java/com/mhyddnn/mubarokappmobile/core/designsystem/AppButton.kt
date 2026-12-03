@@ -17,7 +17,7 @@ private val ButtonPadding = PaddingValues(horizontal = 16.dp)
 private val ButtonArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
 
 /**
- * Tombol primer lebar-penuh dengan dukungan state loading.
+ * Tombol primer lebar-penuh (Biru) dengan dukungan state loading.
  * Saat [loading] true, tombol dinonaktifkan dan menampilkan spinner.
  */
 @Composable
@@ -29,21 +29,23 @@ fun AppPrimaryButton(
     loading: Boolean = false,
 ) {
     val colors = AppTheme.colors
+    val backgroundColor = if (enabled) colors.actionPrimary else colors.outlineVariant
+    val contentColor = if (enabled) colors.onActionPrimary else colors.onSurfaceVariant
     UnstyledButton(
         onClick = onClick,
         enabled = enabled && !loading,
         shape = CardShape,
-        backgroundColor = if (enabled) colors.primary else colors.outlineVariant,
-        contentColor = colors.onPrimary,
+        backgroundColor = backgroundColor,
+        contentColor = contentColor,
         contentPadding = ButtonPadding,
         horizontalArrangement = ButtonArrangement,
         modifier = modifier.fillMaxWidth().height(50.dp),
     ) {
-        ButtonContent(text = text, loading = loading, color = colors.onPrimary)
+        ButtonContent(text = text, loading = loading, color = contentColor)
     }
 }
 
-/** Tombol sekunder (outline) lebar-penuh. */
+/** Tombol sekunder (kombinasi Rose & Blue) lebar-penuh. */
 @Composable
 fun AppSecondaryButton(
     text: String,
@@ -51,20 +53,23 @@ fun AppSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
+    contentColor: Color? = null,
 ) {
     val colors = AppTheme.colors
+    val backgroundColor = if (enabled) colors.actionSecondary else colors.outlineVariant
+    val defaultContentColor = if (enabled) colors.onActionSecondary else colors.onSurfaceVariant
+    val finalContentColor = contentColor ?: defaultContentColor
     UnstyledButton(
         onClick = onClick,
         enabled = enabled && !loading,
         shape = CardShape,
-        borderColor = colors.outline,
-        borderWidth = 1.dp,
-        contentColor = colors.primary,
+        backgroundColor = backgroundColor,
+        contentColor = finalContentColor,
         contentPadding = ButtonPadding,
         horizontalArrangement = ButtonArrangement,
         modifier = modifier.fillMaxWidth().height(50.dp),
     ) {
-        ButtonContent(text = text, loading = loading, color = colors.primary)
+        ButtonContent(text = text, loading = loading, color = finalContentColor)
     }
 }
 
@@ -75,8 +80,9 @@ fun AppTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = AppTheme.colors.primary,
+    color: Color = AppTheme.colors.actionPrimary,
 ) {
+    val contentColor = if (enabled) color else AppTheme.colors.onSurfaceVariant
     UnstyledButton(
         onClick = onClick,
         enabled = enabled,
@@ -84,7 +90,7 @@ fun AppTextButton(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         modifier = modifier,
     ) {
-        AppText(text = text, style = AppTheme.typography.labelLarge, color = color)
+        AppText(text = text, style = AppTheme.typography.labelLarge, color = contentColor)
     }
 }
 

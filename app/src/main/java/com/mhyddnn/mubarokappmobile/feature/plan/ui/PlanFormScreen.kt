@@ -28,10 +28,8 @@ import com.mhyddnn.mubarokappmobile.core.designsystem.AppIconButton
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppPrimaryButton
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppScaffold
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppTextButton
-import com.mhyddnn.mubarokappmobile.core.designsystem.AppTextField
 import com.mhyddnn.mubarokappmobile.core.designsystem.ErrorView
 import com.mhyddnn.mubarokappmobile.core.designsystem.LoadingView
-import com.mhyddnn.mubarokappmobile.core.designsystem.MoneyInputField
 import com.mhyddnn.mubarokappmobile.core.designsystem.NoticeBanner
 import com.mhyddnn.mubarokappmobile.core.designsystem.QuantityInputField
 import com.mhyddnn.mubarokappmobile.core.designsystem.SectionCard
@@ -40,9 +38,6 @@ import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanMasterData
 import com.mhyddnn.mubarokappmobile.feature.plan.domain.PlanOption
 import com.mhyddnn.mubarokappmobile.ui.theme.AppTheme
 import com.mhyddnn.mubarokappmobile.ui.theme.MubarokAppTheme
-
-/** Posisi personil */
-private val Positions = listOf("Sopir", "Sales", "Helper")
 
 /**
  * Form tambah plan. [onCreated] (id plan dari server) dan [onQueued] (tersimpan di antrean).
@@ -109,31 +104,21 @@ private fun PlanFormContent(
 
         SectionCard(title = "Data plan") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppDatePickerField(
-                    label = "Tgl invoice",
-                    value = state.invoiceDate,
-                    onValueChange = { v -> onEdit { it.copy(invoiceDate = v) } },
-                    errorText = err["tgl_invoice"],
-                )
-                AppDatePickerField(
-                    label = "Tgl pergi kanvas",
-                    value = state.departDate,
-                    onValueChange = { v -> onEdit { it.copy(departDate = v) } },
-                    errorText = err["tgl_pergi_kanvas"],
-                )
-                AppDatePickerField(
-                    label = "Tgl kembali kanvas (opsional)",
-                    value = state.returnDate,
-                    onValueChange = { v -> onEdit { it.copy(returnDate = v) } },
-                    errorText = err["tgl_kembali_kanvas"],
+                AppDropdown(
+                    label = "Karyawan / Sales",
+                    items = master.employees,
+                    selected = master.employees.find(state.employeeId),
+                    onSelected = { o -> onEdit { it.copy(employeeId = o.id) } },
+                    itemLabel = PlanOption::label,
+                    errorText = err["id_karyawan"],
                 )
                 AppDropdown(
-                    label = "Market area",
+                    label = "Wilayah / Market Area",
                     items = master.marketAreas,
                     selected = master.marketAreas.find(state.marketAreaId),
                     onSelected = { o -> onEdit { it.copy(marketAreaId = o.id) } },
                     itemLabel = PlanOption::label,
-                    errorText = err["market_area_id"],
+                    errorText = err["id_wilayah"],
                 )
                 AppDropdown(
                     label = "Kendaraan",
@@ -141,94 +126,38 @@ private fun PlanFormContent(
                     selected = master.vehicles.find(state.vehicleId),
                     onSelected = { o -> onEdit { it.copy(vehicleId = o.id) } },
                     itemLabel = PlanOption::label,
-                    errorText = err["vehicle_id"],
+                    errorText = err["id_kendaraan"],
                 )
-                AppTextField(
-                    value = state.note,
-                    onValueChange = { v -> onEdit { it.copy(note = v) } },
-                    label = "Catatan (opsional)",
-                    singleLine = false,
-                    errorText = err["note"],
+                AppDatePickerField(
+                    label = "Tanggal",
+                    value = state.tanggal,
+                    onValueChange = { v -> onEdit { it.copy(tanggal = v) } },
+                    errorText = err["tanggal"],
                 )
             }
         }
 
         RowsSection(
-            title = "Personil",
-            addText = "Tambah personil",
-            rows = state.personnel,
-            onAdd = { onEdit { it.copy(personnel = it.personnel + PersonnelRow()) } },
-            onRemove = { i -> onEdit { it.copy(personnel = it.personnel.without(i)) } },
+            title = "Rute Outlet",
+            addText = "Tambah outlet",
+            rows = state.routes,
+            onAdd = { onEdit { it.copy(routes = it.routes + RouteRow(order = it.routes.size + 1)) } },
+            onRemove = { i -> onEdit { it.copy(routes = it.routes.without(i)) } },
         ) { i, row ->
-            val set: (PersonnelRow) -> Unit = { r -> onEdit { it.copy(personnel = it.personnel.with(i, r)) } }
+            val set: (RouteRow) -> Unit = { r -> onEdit { it.copy(routes = it.routes.with(i, r)) } }
             AppDropdown(
-                label = "Karyawan",
-                items = master.employees,
-                selected = master.employees.find(row.employeeId),
-                onSelected = { set(row.copy(employeeId = it.id)) },
+                label = "Outlet",
+                items = master.outlets,
+                selected = master.outlets.find(row.outletId),
+                onSelected = { set(row.copy(outletId = it.id)) },
                 itemLabel = PlanOption::label,
-                errorText = err["salesKanvasPlanPersonil.$i.employee_id"],
-            )
-            AppDropdown(
-                label = "Posisi",
-                items = Positions,
-                selected = row.position,
-                onSelected = { set(row.copy(position = it)) },
-                itemLabel = { it },
-            )
-        }
-
-        RowsSection(
-            title = "Produk",
-            addText = "Tambah produk",
-            rows = state.products,
-            onAdd = { onEdit { it.copy(products = it.products + ProductRow()) } },
-            onRemove = { i -> onEdit { it.copy(products = it.products.without(i)) } },
-        ) { i, row ->
-            val set: (ProductRow) -> Unit = { r -> onEdit { it.copy(products = it.products.with(i, r)) } }
-            AppDropdown(
-                label = "Produk",
-                items = master.products,
-                selected = master.products.find(row.productId),
-                onSelected = { set(row.copy(productId = it.id)) },
-                itemLabel = PlanOption::label,
-                errorText = err["salesKanvasPlanDetail.$i.product_id"],
+                errorText = err["detailRencana.$i.id_outlet"],
             )
             QuantityInputField(
-                label = "Qty",
-                value = row.qty,
-                onValueChange = { set(row.copy(qty = it)) },
-                errorText = err["salesKanvasPlanDetail.$i.qty"],
-            )
-        }
-
-        RowsSection(
-            title = "Kasbon material (opsional)",
-            addText = "Tambah kasbon",
-            rows = state.kasbon,
-            onAdd = { onEdit { it.copy(kasbon = it.kasbon + KasbonRow()) } },
-            onRemove = { i -> onEdit { it.copy(kasbon = it.kasbon.without(i)) } },
-        ) { i, row ->
-            val set: (KasbonRow) -> Unit = { r -> onEdit { it.copy(kasbon = it.kasbon.with(i, r)) } }
-            AppDropdown(
-                label = "Jenis",
-                items = master.kasbonTypes,
-                selected = master.kasbonTypes.find(row.typeId),
-                onSelected = { set(row.copy(typeId = it.id)) },
-                itemLabel = PlanOption::label,
-                errorText = err["salesKanvasKasbonMaterial.$i.kasbon_material_type_id"],
-            )
-            MoneyInputField(
-                label = "Harga",
-                value = row.price,
-                onValueChange = { set(row.copy(price = it)) },
-                errorText = err["salesKanvasKasbonMaterial.$i.price"],
-            )
-            QuantityInputField(
-                label = "Qty",
-                value = row.qty,
-                onValueChange = { set(row.copy(qty = it)) },
-                errorText = err["salesKanvasKasbonMaterial.$i.qty"],
+                label = "Urutan",
+                value = row.order,
+                onValueChange = { set(row.copy(order = it)) },
+                errorText = err["detailRencana.$i.urutan"],
             )
         }
 
@@ -273,16 +202,15 @@ private fun <T> List<T>.with(index: Int, item: T): List<T> = toMutableList().als
 
 private fun <T> List<T>.without(index: Int): List<T> = filterIndexed { i, _ -> i != index }
 
-@Preview(name = "Terang", heightDp = 1100)
-@Preview(name = "Gelap", heightDp = 1100, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Terang", heightDp = 900)
+@Preview(name = "Gelap", heightDp = 900, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun PlanFormPreview() {
     val master = PlanMasterData(
         marketAreas = listOf(PlanOption(1, "Area Kota")),
         vehicles = listOf(PlanOption(1, "B 1234 XY")),
         employees = listOf(PlanOption(1, "Budi")),
-        products = listOf(PlanOption(1, "Produk A")),
-        kasbonTypes = listOf(PlanOption(1, "Solar")),
+        outlets = listOf(PlanOption(1, "Toko Maju Jaya")),
         offlineMessage = "Gagal terhubung ke server.",
     )
     MubarokAppTheme {
@@ -291,9 +219,10 @@ private fun PlanFormPreview() {
                 state = PlanFormUiState(
                     isLoading = false,
                     master = master,
+                    employeeId = 1,
                     marketAreaId = 1,
-                    kasbon = listOf(KasbonRow(typeId = 1, price = 150_000)),
-                    fieldErrors = mapOf("tgl_pergi_kanvas" to "Wajib diisi", "vehicle_id" to "Wajib diisi"),
+                    vehicleId = 1,
+                    fieldErrors = mapOf("tanggal" to "Wajib diisi", "id_kendaraan" to "Wajib diisi"),
                 ),
                 master = master,
                 onEdit = {},

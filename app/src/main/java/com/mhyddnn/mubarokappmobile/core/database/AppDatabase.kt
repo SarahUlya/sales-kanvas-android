@@ -20,6 +20,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import retrofit2.Retrofit
 import javax.inject.Singleton
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Database lokal `mubarok.db`: cache baca (daftar plan, master form plan) + antrean sinkron
@@ -44,7 +46,7 @@ import javax.inject.Singleton
         MasterDataEntity::class,
         VisitEntity::class,
         VisitMasterEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -54,6 +56,38 @@ abstract class AppDatabase : RoomDatabase() {
 
 }
 
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `visit_cache` (
+                `owner` TEXT NOT NULL,
+                `id` INTEGER NOT NULL,
+                `position` INTEGER NOT NULL,
+                `json` TEXT NOT NULL,
+                PRIMARY KEY(`owner`, `id`)
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `visit_master_cache` (
+                `owner` TEXT NOT NULL,
+                `json` TEXT NOT NULL,
+                PRIMARY KEY(`owner`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Tidak ada perubahan schema antara versi 2 dan 3.
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -61,9 +95,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-    // Sengaja TANPA fallbackToDestructiveMigration: itu menghapus antrean yang belum
-        // terkirim. Ubah schema → wajib tulis Migration (app crash saat dibuka bila lupa, jadi ketahuan di dev).
-        Room.databaseBuilder(context, AppDatabase::class.java, "mubarok.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "mubarok.db")
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .build()
 
     // DAO tanpa @Singleton: Room sudah meng-cache instance DAO di dalam AppDatabase.
     @Provides

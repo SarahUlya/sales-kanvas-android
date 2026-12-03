@@ -16,29 +16,49 @@ class PlanDtoTest {
     @Test
     fun toDomain_parsesBackendJson() {
         val json = """
-            {"id":12,"invoice":"SKS-1","status":"DRAFT","tgl_pergi_kanvas":"2026-10-26T00:00:00.000Z",
-             "vehicle":{"name":"Truk 1","nopol":"K 1234 AB"},"marketArea":{"name":"Pati"},
-             "salesKanvasPersonil":[{"position":"Sopir","employee":{"name":"Budi"}}],
-             "salesKanvasPlanDetail":[{"qty":10,"product":{"code":"JNG-01","name":"Jenang"}}],
-             "salesKanvasKasbonMaterial":[{"price":"50000.00","qty":2,"kasbonMaterialType":{"name":"Solar"}}]}
+            {"id_rencana":12,"status":"DRAFT","tanggal":"2026-10-26T00:00:00.000Z",
+             "kendaraan":{"nomor_plat":"K 1234 AB","jenis":"Truk"},"wilayahKanvas":{"nama_wilayah":"Pati"},
+             "karyawan":{"nama":"Budi"},
+             "detailRencana":[{"urutan":1,"outlet":{"nama_outlet":"Toko A"}}]}
         """.trimIndent()
         val plan = Gson().fromJson(json, PlanDto::class.java).toDomain()
-        assertEquals("Truk 1 · K 1234 AB", plan.vehicle)
-        assertEquals("Budi", plan.personnel.single().name)
-        assertEquals(10.0, plan.products.single().qty, 0.0)
-        assertEquals(50_000L, plan.kasbon.single().price)
-        assertEquals(0, plan.revision)
+        assertEquals("K 1234 AB · Truk", plan.vehicle)
+        assertEquals("Budi", plan.employee)
+        assertEquals("Toko A", plan.outlets.single().name)
+    }
+
+    @Test
+    fun masterOptionDto_parsesAllBackendMasterFormats() {
+        val empJson = """{"id_karyawan":3,"nama":"Budi"}"""
+        val empOpt = Gson().fromJson(empJson, MasterOptionDto::class.java).toOption()
+        assertEquals(3, empOpt.id)
+        assertEquals("Budi", empOpt.label)
+
+        val areaJson = """{"id_wilayah":1,"nama_wilayah":"Pati"}"""
+        val areaOpt = Gson().fromJson(areaJson, MasterOptionDto::class.java).toOption()
+        assertEquals(1, areaOpt.id)
+        assertEquals("Pati", areaOpt.label)
+
+        val vehJson = """{"id_kendaraan":7,"nomor_plat":"K 1234 AB"}"""
+        val vehOpt = Gson().fromJson(vehJson, MasterOptionDto::class.java).toOption()
+        assertEquals(7, vehOpt.id)
+        assertEquals("K 1234 AB", vehOpt.label)
+
+        val outJson = """{"id_outlet":101,"nama_outlet":"Toko Sulis"}"""
+        val outOpt = Gson().fromJson(outJson, MasterOptionDto::class.java).toOption()
+        assertEquals(101, outOpt.id)
+        assertEquals("Toko Sulis", outOpt.label)
     }
 
     @Test
     fun toDomain_missingListsAreEmpty() {
-        val plan = Gson().fromJson("""{"id":1,"invoice":"X","status":"DRAFT"}""", PlanDto::class.java).toDomain()
-        assertTrue(plan.personnel.isEmpty() && plan.products.isEmpty() && plan.kasbon.isEmpty())
+        val plan = Gson().fromJson("""{"id_rencana":1,"status":"DRAFT"}""", PlanDto::class.java).toDomain()
+        assertTrue(plan.outlets.isEmpty())
     }
 
     @Test
     fun pendingStatus_overridesUntilFailed() {
-        val plan = Gson().fromJson("""{"id":12,"invoice":"X","status":"DRAFT"}""", PlanDto::class.java).toDomain()
+        val plan = Gson().fromJson("""{"id_rencana":12,"status":"DRAFT"}""", PlanDto::class.java).toDomain()
         val queued = SyncQueueEntity(
             id = "u1", owner = "a", kind = "plan-status", path = "plan/12/update-status",
             body = """{"status":"LOADING"}""", method = SyncQueueEntity.METHOD_PATCH,
@@ -52,13 +72,12 @@ class PlanDtoTest {
 
     @Test
     fun deliveredStatus_keepsNewStatusAfterLeavingQueue() {
-        // Bug: setelah sinkron, item antrean hilang → status kembali ke cache lama sampai refresh manual.
-        val plan = Gson().fromJson("""{"id":12,"invoice":"X","status":"DRAFT"}""", PlanDto::class.java).toDomain()
+        val plan = Gson().fromJson("""{"id_rencana":12,"status":"DRAFT"}""", PlanDto::class.java).toDomain()
         val sent = PendingPlanStatus(id = "u1", planId = 12, status = "LOADING", failedMessage = null)
         val rejected = PendingPlanStatus(id = "u2", planId = 12, status = "BATAL", failedMessage = "ditolak")
 
         val delivered = deliveredStatuses(before = listOf(sent, rejected), after = emptyList())
-        assertEquals(listOf(sent), delivered) // yang ditolak lalu dibuang tidak dianggap terkirim
+        assertEquals(listOf(sent), delivered)
         assertEquals("LOADING", plan.withDelivered(delivered).status)
         assertEquals("DRAFT", plan.withDelivered(deliveredStatuses(listOf(sent), listOf(sent))).status)
     }
@@ -66,9 +85,8 @@ class PlanDtoTest {
     @Test
     fun pendingPlan_readsQueuedRequest_withLabelsFromCachedMaster() {
         val request = NewPlan(
-            invoiceDate = "2026-10-25", departDate = "2026-10-26", returnDate = null,
-            marketAreaId = 3, vehicleId = 7, note = "pagi",
-            personnel = emptyList(), products = emptyList(), kasbon = emptyList(),
+            employeeId = 3, vehicleId = 7, wilayahId = 3, tanggal = "2026-10-26",
+            routes = emptyList(),
         ).toRequest()
         val queued = SyncQueueEntity(id = "k1", owner = "a", kind = "plan-create", path = "plan", body = Gson().toJson(request))
         val master = PlanMasterCacheDto(
@@ -81,7 +99,6 @@ class PlanDtoTest {
         assertEquals("Pati", pending.marketArea)
         assertEquals("Truk 1 · K 1", pending.vehicle)
         assertEquals(null, pending.failedMessage)
-        // Tanpa cache master tetap tampil, hanya tanpa label.
         assertEquals(null, queued.toPendingPlan(null).marketArea)
     }
 }

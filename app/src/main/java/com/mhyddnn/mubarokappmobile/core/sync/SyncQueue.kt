@@ -105,6 +105,12 @@ interface SyncQueueDao {
     /** Semua item milik [owner], termasuk FAILED. */
     @Query("SELECT COUNT(*) FROM sync_queue WHERE owner = :owner")
     fun observeCount(owner: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE owner = :owner AND status = 'PENDING'")
+    fun observePendingCount(owner: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE owner = :owner AND status = 'FAILED'")
+    fun observeFailedCount(owner: String): Flow<Int>
 }
 
 /**
@@ -126,5 +132,15 @@ class SyncQueueStatus @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val unsyncedCount: Flow<Int> = sessionManager.session.flatMapLatest { s ->
         if (s == null) flowOf(0) else dao.observeCount(s.username)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val pendingCount: Flow<Int> = sessionManager.session.flatMapLatest { s ->
+        if (s == null) flowOf(0) else dao.observePendingCount(s.username)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val failedCount: Flow<Int> = sessionManager.session.flatMapLatest { s ->
+        if (s == null) flowOf(0) else dao.observeFailedCount(s.username)
     }
 }

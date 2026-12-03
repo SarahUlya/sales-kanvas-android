@@ -5,6 +5,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -19,16 +20,22 @@ interface VisitApi {
     ): Response<ApiResponse<VisitPageDto>>
 
     @GET("visit/{id}")
-    suspend fun getVisit(@Path("id") id: Int): Response<ApiResponse<VisitDto>>
+    suspend fun getVisit(
+        @Path("id") id: Int,
+    ): Response<ApiResponse<VisitDto>>
 
-    /** Key yang sama dipakai online & antrean sinkron, jadi kiriman ulang tidak membuat kunjungan dobel. */
     @POST("visit")
     suspend fun createVisit(
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: CreateVisitRequest,
     ): Response<ApiResponse<VisitDto>>
 
-    /** Endpoint master yang sudah ada (juga dipakai form plan). */
-    @GET("master/market-area")
-    suspend fun getMarketAreas(): Response<ApiResponse<List<VisitOptionDto>>>
+    @PATCH("visit/{id}/update-status")
+    suspend fun updateVisitStatus(
+        @Path("id") id: Int,
+        @Body body: UpdateVisitStatusRequest,
+    ): Response<ApiResponse<VisitDto>>
+
+    @GET("master/outlet")
+    suspend fun getOutlets(): Response<ApiResponse<List<VisitOptionDto>>>
 }

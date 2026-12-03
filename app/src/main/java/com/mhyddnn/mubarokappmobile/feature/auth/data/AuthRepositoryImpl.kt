@@ -73,12 +73,14 @@ class AuthRepositoryImpl @Inject constructor(
     }
 }
 
-/** `data.user` login → profil lokal. Permission diratakan jadi set nama (mis. `plan:write`). */
+/**
+ * `data.user` login → profil lokal.
+ * Permission diratakan jadi set nama (mis. `plan:write`).
+ */
 private fun UserDto.toSession(): UserSession = UserSession(
     username = username,
-    // sales-kanvas-be tidak punya relasi employee di user; nama tampilan = `user.name`.
     employeeName = name,
     roleName = role?.name,
-    permissions = permissions.orEmpty().map { it.name }.toSet(),
+    permissions = permissions.toSet(),
     isSuperAdmin = isSuperAdminRole(role?.name, role?.id),
 )

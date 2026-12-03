@@ -58,7 +58,7 @@ fun UserSession.has(permission: String): Boolean =
  * sedangkan DataStore hanya async).
  */
 @Singleton
-class SessionManager @Inject constructor(
+open class SessionManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private object Keys {
@@ -72,11 +72,11 @@ class SessionManager @Inject constructor(
     }
 
     /** Cek Login. */
-    val isLoggedIn: Flow<Boolean> =
+    open val isLoggedIn: Flow<Boolean> get() =
         context.dataStore.data.map { it[Keys.LOGGED_IN] ?: false }
 
     /** Profil user aktif; null bila belum login. */
-    val session: Flow<UserSession?> =
+    open val session: Flow<UserSession?> get() =
         context.dataStore.data.map { prefs ->
             if (prefs[Keys.LOGGED_IN] != true) return@map null
             UserSession(
@@ -89,7 +89,7 @@ class SessionManager @Inject constructor(
         }
 
     /** true = refresh token ditolak server */
-    val needsRelogin: Flow<Boolean> =
+    open val needsRelogin: Flow<Boolean> get() =
         context.dataStore.data.map { it[Keys.NEEDS_RELOGIN] ?: false }
 
     /** Dipanggil `TokenAuthenticator` saat refresh ditolak. Tanpa efek bila belum/sudah logout. */

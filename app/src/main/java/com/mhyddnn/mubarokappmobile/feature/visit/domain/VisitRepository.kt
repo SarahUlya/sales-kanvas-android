@@ -20,6 +20,8 @@ interface VisitRepository {
     suspend fun updateStatus(visitId: Int, status: String)
     /** Kunjungan baru yang belum diterima server, terbaru dulu. */
     val pendingVisits: Flow<List<PendingVisit>>
+    /** Perubahan status visit yang belum diterima server, terbaru dulu. */
+    val pendingStatuses: Flow<List<PendingVisitStatus>>
     suspend fun retryPending(id: String)
     suspend fun discardPending(id: String)
 }
