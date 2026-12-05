@@ -13,6 +13,8 @@ import com.mhyddnn.mubarokappmobile.feature.plan.data.MasterDataEntity
 import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitDao
 import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitEntity
 import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitMasterEntity
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data.InvoiceOutletDao
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data.InvoiceOutletEntity
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,6 +24,7 @@ import retrofit2.Retrofit
 import javax.inject.Singleton
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+
 
 /**
  * Database lokal `mubarok.db`: cache baca (daftar plan, master form plan) + antrean sinkron
@@ -45,14 +48,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlanEntity::class,
         MasterDataEntity::class,
         VisitEntity::class,
-        VisitMasterEntity::class],
-    version = 3,
+        VisitMasterEntity::class,
+        InvoiceOutletEntity::class
+    ],
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun syncQueueDao(): SyncQueueDao // data offline
     abstract fun planDao(): PlanDao // data dari server
     abstract fun visitDao(): VisitDao
+    abstract fun invoiceOutletDao(): InvoiceOutletDao
 
 }
 
@@ -88,6 +94,22 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `invoice_outlet_cache` (
+                `owner` TEXT NOT NULL,
+                `id` INTEGER NOT NULL,
+                `position` INTEGER NOT NULL,
+                `json` TEXT NOT NULL,
+                PRIMARY KEY(`owner`, `id`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -96,7 +118,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "mubarok.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     // DAO tanpa @Singleton: Room sudah meng-cache instance DAO di dalam AppDatabase.
@@ -108,6 +130,9 @@ object DatabaseModule {
 
     @Provides
     fun provideVisitDao(db: AppDatabase): VisitDao = db.visitDao()
+
+    @Provides
+    fun provideInvoiceOutletDao(db: AppDatabase): InvoiceOutletDao = db.invoiceOutletDao()
 
     /** Di sini (bukan modul terpisah) karena `core/sync` tidak punya modul Hilt sendiri. */
     @Provides
