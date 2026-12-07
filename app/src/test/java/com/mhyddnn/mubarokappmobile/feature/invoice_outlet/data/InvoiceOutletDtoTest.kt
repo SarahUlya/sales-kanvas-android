@@ -1,0 +1,259 @@
+package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data
+
+import com.google.gson.Gson
+import com.mhyddnn.mubarokappmobile.core.network.Meta
+import com.mhyddnn.mubarokappmobile.core.sync.SyncQueueEntity
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.NewInvoiceOutlet
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.NewInvoiceOutletDetail
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InvoiceOutletDtoTest {
+
+    @Test
+    fun toPage_withFilledMeta_mapsCorrectly() {
+        val pageDto = InvoiceOutletPageDto(
+            items = listOf(sampleInvoiceDto(1)),
+            meta = Meta(page = 2, limit = 15, total = 45, totalPages = 3),
+        )
+
+        val page = pageDto.toPage()
+
+        assertEquals(1, page.items.size)
+        assertEquals(2, page.page)
+        assertEquals(15, page.limit)
+        assertEquals(45, page.total)
+        assertEquals(3, page.totalPages)
+    }
+
+    @Test
+    fun toPage_withNullMetaAndEmptyItems_usesFallbackLimit10() {
+        val pageDto = InvoiceOutletPageDto(
+            items = emptyList(),
+            meta = null,
+        )
+
+        val page = pageDto.toPage()
+
+        assertTrue(page.items.isEmpty())
+        assertEquals(1, page.page)
+        assertEquals(10, page.limit)
+        assertEquals(0, page.total)
+        assertEquals(1, page.totalPages)
+    }
+
+    @Test
+    fun toPage_withNullMetaAndNonEmptyItems_usesFallbackLimit10() {
+        val pageDto = InvoiceOutletPageDto(
+            items = listOf(sampleInvoiceDto(1), sampleInvoiceDto(2)),
+            meta = null,
+        )
+
+        val page = pageDto.toPage()
+
+        assertEquals(2, page.items.size)
+        assertEquals(1, page.page)
+        assertEquals(10, page.limit)
+        assertEquals(2, page.total)
+        assertEquals(1, page.totalPages)
+    }
+
+    @Test
+    fun toDomain_mapsInvoiceAndDetailWithRelationsCorrectly() {
+        val dto = sampleInvoiceDto(id = 100)
+
+        val domain = dto.toDomain()
+
+        assertEquals(100, domain.id)
+        assertEquals(8, domain.outletId)
+        assertEquals("Toko Mubarok", domain.outletName)
+        assertEquals(12, domain.rencanaId)
+        assertEquals("2026-11-09", domain.tanggal)
+        assertEquals("100000.00", domain.total)
+        assertEquals("DRAFT", domain.status)
+        assertEquals("TUNAI", domain.jenisTransaksi)
+
+        assertEquals(1, domain.details.size)
+        val detail = domain.details.single()
+        assertEquals(501, detail.id)
+        assertEquals(3, detail.produkId)
+        assertEquals("Kue Jenang", detail.produkName)
+        assertEquals(31, detail.batchId)
+        assertEquals("BATCH-001", detail.kodeBatch)
+        assertEquals("2027-12-31", detail.expiredDate)
+        assertEquals(2, detail.qty)
+        assertEquals("50000.00", detail.harga)
+        assertEquals("100000.00", detail.subtotal)
+    }
+
+    @Test
+    fun toRequest_mapsDomainNewInvoiceToRequestDtoCorrectly() {
+        val newInvoice = NewInvoiceOutlet(
+            outletId = 8,
+            rencanaId = 12,
+            tanggal = "2026-11-09",
+            status = "DRAFT",
+            jenisTransaksi = "TUNAI",
+            details = listOf(
+                NewInvoiceOutletDetail(
+                    produkId = 3,
+                    batchId = 31,
+                    qty = 2,
+                    harga = 50000.0,
+                ),
+            ),
+        )
+
+        val request = newInvoice.toRequest()
+
+        assertEquals(8, request.idOutlet)
+        assertEquals(12, request.idRencana)
+        assertEquals("2026-11-09", request.tanggal)
+        assertEquals("DRAFT", request.status)
+        assertEquals("TUNAI", request.jenisTransaksi)
+        assertEquals(1, request.detailInvoice.size)
+
+        val reqDetail = request.detailInvoice.single()
+        assertEquals(3, reqDetail.idProduk)
+        assertEquals(31, reqDetail.idBatch)
+        assertEquals(2, reqDetail.qty)
+        assertEquals(50000.0, reqDetail.harga, 0.001)
+    }
+
+    @Test
+    fun toPendingInvoiceOutlet_validJson_calculatesTotalWithBigDecimalPrecision() {
+        val request = CreateInvoiceOutletRequest(
+            idOutlet = 8,
+            idRencana = 12,
+            tanggal = "2026-11-09",
+            status = "DRAFT",
+            jenisTransaksi = "TUNAI",
+            detailInvoice = listOf(
+                CreateInvoiceDetailRequest(idProduk = 3, idBatch = 31, qty = 2, harga = 50000.0),
+                CreateInvoiceDetailRequest(idProduk = 4, idBatch = 32, qty = 3, harga = 12500.50),
+            ),
+        )
+
+        val entity = SyncQueueEntity(
+            id = "uuid-invoice-1",
+            owner = "tester",
+            kind = "invoice-outlet-create",
+            path = "invoice",
+            body = Gson().toJson(request),
+            status = SyncQueueEntity.STATUS_PENDING,
+            error = null,
+        )
+
+        val pending = entity.toPendingInvoiceOutlet()
+
+        assertEquals("uuid-invoice-1", pending.id)
+        assertEquals("Outlet #8", pending.outletName)
+        assertEquals("2026-11-09", pending.tanggal)
+        // 2 * 50000 = 100000, 3 * 12500.50 = 37501.5 => 137501.5
+        assertEquals("137501.5", pending.total)
+        assertNull(pending.failedMessage)
+    }
+
+    @Test
+    fun toPendingInvoiceOutlet_corruptJson_doesNotCrashAndReturnsFallback() {
+        val entity = SyncQueueEntity(
+            id = "uuid-corrupt",
+            owner = "tester",
+            kind = "invoice-outlet-create",
+            path = "invoice",
+            body = "{ invalid json payload }",
+            status = SyncQueueEntity.STATUS_FAILED,
+            error = "Server error 500",
+        )
+
+        val pending = entity.toPendingInvoiceOutlet()
+
+        assertEquals("uuid-corrupt", pending.id)
+        assertEquals("Outlet", pending.outletName)
+        assertEquals("", pending.tanggal)
+        assertNull(pending.total)
+        assertEquals("Server error 500", pending.failedMessage)
+    }
+
+    @Test
+    fun toPendingInvoiceOutlet_emptyDetails_returnsNullTotal() {
+        val request = CreateInvoiceOutletRequest(
+            idOutlet = 15,
+            idRencana = 20,
+            tanggal = "2026-11-10",
+            status = "DRAFT",
+            jenisTransaksi = "KREDIT",
+            detailInvoice = emptyList(),
+        )
+
+        val entity = SyncQueueEntity(
+            id = "uuid-empty-details",
+            owner = "tester",
+            kind = "invoice-outlet-create",
+            path = "invoice",
+            body = Gson().toJson(request),
+            status = SyncQueueEntity.STATUS_PENDING,
+            error = null,
+        )
+
+        val pending = entity.toPendingInvoiceOutlet()
+
+        assertEquals("uuid-empty-details", pending.id)
+        assertEquals("Outlet #15", pending.outletName)
+        assertEquals("2026-11-10", pending.tanggal)
+        assertNull(pending.total)
+        assertNull(pending.failedMessage)
+    }
+
+    private fun sampleInvoiceDto(id: Int): InvoiceOutletDto = InvoiceOutletDto(
+        idInvoice = id,
+        idOutlet = 8,
+        idRencana = 12,
+        tanggal = "2026-11-09T00:00:00.000Z",
+        total = "100000.00",
+        status = "DRAFT",
+        jenisTransaksi = "TUNAI",
+        outlet = InvoiceOutletRelationDto(
+            idOutlet = 8,
+            idWilayah = 1,
+            namaOutlet = "Toko Mubarok",
+            alamat = "Jl. Raya No. 1",
+            noHp = "08123456789",
+        ),
+        rencanaKanvas = InvoiceRencanaDto(
+            idRencana = 12,
+            idKaryawan = 3,
+            idKendaraan = 5,
+            idWilayah = 1,
+            tanggal = "2026-11-09",
+            status = "DISETUJUI",
+        ),
+        detailInvoice = listOf(
+            InvoiceDetailDto(
+                idDetailInvoice = 501,
+                idInvoice = id,
+                idProduk = 3,
+                idBatch = 31,
+                qty = 2,
+                harga = "50000.00",
+                subtotal = "100000.00",
+                produk = InvoiceProdukDto(
+                    idProduk = 3,
+                    namaProduk = "Kue Jenang",
+                    barcode = "899123456",
+                    satuan = "Pcs",
+                    status = "AKTIF",
+                ),
+                batch = InvoiceBatchDto(
+                    idBatch = 31,
+                    idProduk = 3,
+                    kodeBatch = "BATCH-001",
+                    expiredDate = "2027-12-31",
+                    stok = 100,
+                ),
+            ),
+        ),
+    )
+}

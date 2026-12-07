@@ -1,7 +1,19 @@
-
 package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data
 
+import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import com.mhyddnn.mubarokappmobile.core.common.Page
+import com.mhyddnn.mubarokappmobile.core.network.Meta
+import com.mhyddnn.mubarokappmobile.core.sync.SyncQueueEntity
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.*
+import java.math.BigDecimal
+
+// ==================== INVOICE PAGINATION RESPONSE ====================
+
+data class InvoiceOutletPageDto(
+    val items: List<InvoiceOutletDto>? = null,
+    val meta: Meta? = null,
+)
 
 // ==================== INVOICE RESPONSE ====================
 
@@ -178,3 +190,83 @@ data class CreateInvoiceDetailRequest(
     @SerializedName("harga")
     val harga: Double
 )
+
+// ==================== MAPPERS ====================
+
+fun InvoiceOutletPageDto.toPage(): Page<InvoiceOutletDto> {
+    val list = items.orEmpty()
+    return Page(
+        items = list,
+        page = meta?.page ?: 1,
+        limit = meta?.limit ?: 10,
+        total = meta?.total ?: list.size,
+        totalPages = meta?.totalPages ?: 1,
+    )
+}
+
+fun InvoiceOutletDto.toDomain(): InvoiceOutlet = InvoiceOutlet(
+    id = idInvoice,
+    outletId = idOutlet,
+    outletName = outlet.namaOutlet,
+    rencanaId = idRencana,
+    tanggal = tanggal.take(10),
+    total = total,
+    status = status,
+    jenisTransaksi = jenisTransaksi,
+    details = detailInvoice.map { detail ->
+        InvoiceOutletDetail(
+            id = detail.idDetailInvoice,
+            produkId = detail.idProduk,
+            produkName = detail.produk.namaProduk,
+            batchId = detail.idBatch,
+            kodeBatch = detail.batch.kodeBatch,
+            expiredDate = detail.batch.expiredDate,
+            qty = detail.qty,
+            harga = detail.harga,
+            subtotal = detail.subtotal,
+        )
+    },
+)
+
+fun NewInvoiceOutlet.toRequest(): CreateInvoiceOutletRequest = CreateInvoiceOutletRequest(
+    idOutlet = outletId,
+    idRencana = rencanaId,
+    tanggal = tanggal,
+    status = status,
+    jenisTransaksi = jenisTransaksi,
+    detailInvoice = details.map { detail ->
+        CreateInvoiceDetailRequest(
+            idProduk = detail.produkId,
+            idBatch = detail.batchId,
+            qty = detail.qty,
+            harga = detail.harga,
+        )
+    },
+)
+
+private val gson = Gson()
+
+fun SyncQueueEntity.toPendingInvoiceOutlet(): PendingInvoiceOutlet {
+    val request = runCatching {
+        gson.fromJson(body, CreateInvoiceOutletRequest::class.java)
+    }.getOrNull()
+
+    val outletId = request?.idOutlet
+    val outletName = if (outletId != null) "Outlet #$outletId" else "Outlet"
+    val tanggal = request?.tanggal.orEmpty()
+
+    val totalStr = runCatching {
+        val details = request?.detailInvoice?.takeIf { it.isNotEmpty() }
+        details?.fold(BigDecimal.ZERO) { acc, item ->
+            acc.add(BigDecimal.valueOf(item.harga).multiply(BigDecimal.valueOf(item.qty.toLong())))
+        }?.stripTrailingZeros()?.toPlainString()
+    }.getOrNull()
+
+    return PendingInvoiceOutlet(
+        id = id,
+        outletName = outletName,
+        tanggal = tanggal,
+        total = totalStr,
+        failedMessage = error.takeIf { status == SyncQueueEntity.STATUS_FAILED },
+    )
+}

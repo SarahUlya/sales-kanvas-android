@@ -1,0 +1,40 @@
+package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain
+
+import com.mhyddnn.mubarokappmobile.core.common.Page
+import com.mhyddnn.mubarokappmobile.core.common.Result
+import kotlinx.coroutines.flow.Flow
+
+interface InvoiceOutletRepository {
+
+    /** Mengambil satu halaman daftar invoice dari server. Sukses → cache lokal ikut diperbarui. */
+    suspend fun getInvoices(
+        page: Int = 1,
+        limit: Int = 10,
+    ): Result<Page<InvoiceOutlet>>
+
+    /** Mengambil daftar invoice dari cache lokal. */
+    suspend fun cachedInvoices(): List<InvoiceOutlet>
+
+    /** Mengambil satu invoice dari cache lokal berdasarkan ID. */
+    suspend fun cachedInvoice(id: Int): InvoiceOutlet?
+
+    /** Mengambil detail invoice dari server. */
+    suspend fun getInvoice(id: Int): Result<InvoiceOutlet>
+
+    /**
+     * Membuat invoice melalui server.
+     * Online dulu (Error = ditolak server); gagal sementara / offline → [CreateInvoiceOutletOutcome.Queued].
+     */
+    suspend fun createInvoice(
+        invoice: NewInvoiceOutlet,
+    ): Result<CreateInvoiceOutletOutcome>
+
+    /** Invoice baru yang belum diterima server (dalam antrean sinkron), terbaru dulu. */
+    val pendingInvoices: Flow<List<PendingInvoiceOutlet>>
+
+    /** Coba kirim ulang item antrean pending berdasarkan ID. */
+    suspend fun retryPending(id: String)
+
+    /** Hapus item antrean pending dari antrean lokal berdasarkan ID. */
+    suspend fun discardPending(id: String)
+}
