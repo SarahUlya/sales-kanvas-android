@@ -15,6 +15,7 @@ import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitEntity
 import com.mhyddnn.mubarokappmobile.feature.visit.data.VisitMasterEntity
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data.InvoiceOutletDao
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data.InvoiceOutletEntity
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data.InvoiceOutletMasterEntity
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -49,9 +50,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MasterDataEntity::class,
         VisitEntity::class,
         VisitMasterEntity::class,
-        InvoiceOutletEntity::class
+        InvoiceOutletEntity::class,
+        InvoiceOutletMasterEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -110,6 +112,20 @@ internal val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `invoice_outlet_master_cache` (
+                `owner` TEXT NOT NULL,
+                `json` TEXT NOT NULL,
+                PRIMARY KEY(`owner`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -118,7 +134,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "mubarok.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     // DAO tanpa @Singleton: Room sudah meng-cache instance DAO di dalam AppDatabase.

@@ -1,6 +1,8 @@
 package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data
 
 import com.mhyddnn.mubarokappmobile.core.network.ApiResponse
+import com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto
+import com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -28,4 +30,19 @@ interface InvoiceOutletApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: CreateInvoiceOutletRequest,
     ): Response<ApiResponse<InvoiceOutletDto>>
+
+    @GET("master/outlet")
+    suspend fun getOutlets(): Response<ApiResponse<List<MasterOptionDto>>>
+
+    @GET("master/product")
+    suspend fun getProducts(): Response<ApiResponse<List<InvoiceProdukDto>>>
+
+    @GET("plan")
+    suspend fun getPlans(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100,
+    ): Response<ApiResponse<PlanPageDto>>
+
+    @GET("batch-produk")
+    suspend fun getBatches(): Response<ApiResponse<List<InvoiceBatchDto>>>
 }

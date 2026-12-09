@@ -13,6 +13,8 @@ import com.mhyddnn.mubarokappmobile.core.sync.SyncScheduler
 import com.mhyddnn.mubarokappmobile.core.sync.isTransient
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.*
 import java.util.UUID
 import javax.inject.Inject
@@ -146,5 +148,83 @@ class InvoiceOutletRepoImpl @Inject constructor(
     override suspend fun discardPending(id: String) {
         val owner = owner() ?: return
         syncQueueDao.delete(id, owner)
+    }
+
+    override suspend fun getMasterData(): Result<InvoiceOutletMasterData> {
+        val owner = owner()
+        val fresh = fetchMasterData()
+        if (fresh is Result.Success) {
+            owner?.let { dao.upsertMaster(InvoiceOutletMasterEntity(it, gson.toJson(fresh.data))) }
+            return Result.Success(fresh.data.toDomain())
+        }
+        val error = fresh as Result.Error
+        val cached = owner?.let { dao.getMaster(it) }
+            ?: return error.copy(
+                message = "${error.message} Buka form ini sekali saat online agar bisa dipakai offline.",
+            )
+        return Result.Success(
+            gson.fromJson(cached.json, InvoiceOutletMasterCacheDto::class.java).toDomain(error.message),
+        )
+    }
+
+    override suspend fun cachedMasterData(): InvoiceOutletMasterData? = owner()
+        ?.let { dao.getMaster(it) }
+        ?.let { gson.fromJson(it.json, InvoiceOutletMasterCacheDto::class.java).toDomain() }
+
+    private suspend fun fetchAllPlans(): Result<List<com.mhyddnn.mubarokappmobile.feature.plan.data.PlanDto>> {
+        val allPlans = mutableListOf<com.mhyddnn.mubarokappmobile.feature.plan.data.PlanDto>()
+        var currentPage = 1
+        var totalPages = 1
+
+        while (currentPage <= totalPages) {
+            val response = safeApiCall { api.getPlans(page = currentPage, limit = 100) }
+            if (response is Result.Error) {
+                return response
+            }
+            if (response is Result.Success) {
+                val pageData = response.data
+                val items = pageData.items.orEmpty()
+                allPlans.addAll(items)
+                totalPages = pageData.meta?.totalPages ?: 1
+                if (items.isEmpty() || currentPage >= totalPages) {
+                    break
+                }
+                currentPage++
+            }
+        }
+        return Result.Success(allPlans)
+    }
+
+    private suspend fun fetchMasterData(): Result<InvoiceOutletMasterCacheDto> = coroutineScope {
+        val outletsDeferred = async { safeApiCall { api.getOutlets() } }
+        val productsDeferred = async { safeApiCall { api.getProducts() } }
+        val batchesDeferred = async { safeApiCall { api.getBatches() } }
+        val plansDeferred = async { fetchAllPlans() }
+
+        val outletsResult = outletsDeferred.await()
+        if (outletsResult is Result.Error) return@coroutineScope outletsResult
+
+        val productsResult = productsDeferred.await()
+        if (productsResult is Result.Error) return@coroutineScope productsResult
+
+        val batchesResult = batchesDeferred.await()
+        if (batchesResult is Result.Error) return@coroutineScope batchesResult
+
+        val plansResult = plansDeferred.await()
+        if (plansResult is Result.Error) return@coroutineScope plansResult
+
+        val outlets = (outletsResult as Result.Success).data
+        val products = (productsResult as Result.Success).data
+        val batches = (batchesResult as Result.Success).data
+        val plans = (plansResult as Result.Success).data
+
+        Result.Success(
+            InvoiceOutletMasterCacheDto(
+                outlets = outlets,
+                plans = plans,
+                products = products,
+                batches = batches,
+            ),
+        )
     }
 }

@@ -189,6 +189,142 @@ class InvoiceOutletRepositoryTest {
         assertTrue("Harus mengembalikan daftar kosong ketika belum login", emptyPendingList.isEmpty())
     }
 
+    @Test
+    fun getMasterData_onlineSuccess_fetchesAllMasterAndSavesCacheForOwner() = runBlocking {
+        val fakeDao = FakeInvoiceOutletDao()
+        val repository = InvoiceOutletRepoImpl(
+            api = FakeInvoiceOutletApi(),
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getMasterData()
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val data = (result as Result.Success).data
+        assertEquals(1, data.outlets.size)
+        assertEquals("Toko Mubarok", data.outlets.first().name)
+        assertEquals(1, data.plans.size)
+        assertEquals(12, data.plans.first().id)
+        assertEquals(listOf(8), data.plans.first().outletIds)
+        assertEquals(1, data.products.size)
+        assertEquals("Jenang", data.products.first().name)
+        assertEquals(1, data.batches.size)
+        assertEquals("B1", data.batches.first().kodeBatch)
+
+        val savedEntity = fakeDao.masterEntities["tester"]
+        assertTrue("Cache master harus tersimpan untuk owner tester", savedEntity != null)
+    }
+
+    @Test
+    fun getMasterData_planPaginationMultiplePages_fetchesAllPagesAndCombines() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi().apply {
+            planPagesToReturn[1] = com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto(
+                items = listOf(samplePlanDto(101)),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 1, limit = 100, total = 2, totalPages = 2),
+            )
+            planPagesToReturn[2] = com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto(
+                items = listOf(samplePlanDto(102)),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 2, limit = 100, total = 2, totalPages = 2),
+            )
+        }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getMasterData()
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val data = (result as Result.Success).data
+        assertEquals("Harus mengumpulkan rencana dari halaman 1 dan 2", 2, data.plans.size)
+        assertEquals(101, data.plans[0].id)
+        assertEquals(102, data.plans[1].id)
+    }
+
+    @Test
+    fun getMasterData_onlineFailureWithCache_returnsCachedDataWithOfflineMessage() = runBlocking {
+        val fakeDao = FakeInvoiceOutletDao().apply {
+            val cacheDto = InvoiceOutletMasterCacheDto(
+                outlets = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "Cache Toko")),
+            )
+            masterEntities["tester"] = InvoiceOutletMasterEntity("tester", Gson().toJson(cacheDto))
+        }
+        val fakeApi = FakeInvoiceOutletApi().apply { throwIoException = true }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getMasterData()
+
+        assertTrue("Result harus Success ketika cache lokal ada saat offline", result is Result.Success)
+        val data = (result as Result.Success).data
+        assertEquals("Cache Toko", data.outlets.first().name)
+        assertTrue("offlineMessage harus terisi", !data.offlineMessage.isNullOrBlank())
+    }
+
+    @Test
+    fun getMasterData_onlineFailureWithoutCache_returnsErrorWithGuidanceMessage() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi().apply { throwIoException = true }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getMasterData()
+
+        assertTrue("Result harus Error ketika offline dan belum ada cache", result is Result.Error)
+        val error = result as Result.Error
+        assertTrue("Pesan error harus memuat petunjuk online", error.message.contains("Buka form ini sekali saat online"))
+    }
+
+    @Test
+    fun cachedMasterData_isolationByOwner_returnsDataForActiveOwnerOnly() = runBlocking {
+        val fakeDao = FakeInvoiceOutletDao().apply {
+            val cacheDto = InvoiceOutletMasterCacheDto(
+                outlets = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "UserA Toko")),
+            )
+            masterEntities["userA"] = InvoiceOutletMasterEntity("userA", Gson().toJson(cacheDto))
+        }
+
+        val userARepo = InvoiceOutletRepoImpl(
+            api = FakeInvoiceOutletApi(),
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("userA"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val userBRepo = InvoiceOutletRepoImpl(
+            api = FakeInvoiceOutletApi(),
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("userB"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val userACached = userARepo.cachedMasterData()
+        val userBCached = userBRepo.cachedMasterData()
+
+        assertTrue("userA harus mendapatkan cache datanya", userACached != null && userACached.outlets.first().name == "UserA Toko")
+        assertTrue("userB tidak boleh membaca cache milik userA", userBCached == null)
+    }
+
     private fun sampleNewInvoice() = NewInvoiceOutlet(
         outletId = 8,
         rencanaId = 12,
@@ -248,6 +384,11 @@ class InvoiceOutletRepositoryTest {
         var httpErrorCode: Int? = null
         var lastSentIdempotencyKey: String? = null
 
+        var outletsToReturn = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "Toko Mubarok"))
+        var productsToReturn = listOf(InvoiceProdukDto(idProduk = 3, namaProduk = "Jenang", barcode = "123", satuan = "Pcs", status = "AKTIF"))
+        var batchesToReturn = listOf(InvoiceBatchDto(idBatch = 31, idProduk = 3, kodeBatch = "B1", expiredDate = "2027-12-31", stok = 100))
+        var planPagesToReturn = mutableMapOf<Int, com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto>()
+
         override suspend fun getInvoices(page: Int, limit: Int, search: String?): Response<ApiResponse<InvoiceOutletPageDto>> =
             Response.success(ApiResponse(data = InvoiceOutletPageDto()))
 
@@ -264,17 +405,57 @@ class InvoiceOutletRepositoryTest {
             }
             return Response.success(ApiResponse(data = sampleInvoiceDto(101)))
         }
+
+        override suspend fun getOutlets(): Response<ApiResponse<List<com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto>>> {
+            if (throwIoException) throw IOException("Network error")
+            return Response.success(ApiResponse(data = outletsToReturn))
+        }
+
+        override suspend fun getProducts(): Response<ApiResponse<List<InvoiceProdukDto>>> {
+            if (throwIoException) throw IOException("Network error")
+            return Response.success(ApiResponse(data = productsToReturn))
+        }
+
+        override suspend fun getPlans(page: Int, limit: Int): Response<ApiResponse<com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto>> {
+            if (throwIoException) throw IOException("Network error")
+            val defaultDto = com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto(
+                items = listOf(samplePlanDto(12)),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 1, limit = limit, total = 1, totalPages = 1),
+            )
+            val pageDto = planPagesToReturn[page] ?: defaultDto
+            return Response.success(ApiResponse(data = pageDto))
+        }
+
+        override suspend fun getBatches(): Response<ApiResponse<List<InvoiceBatchDto>>> {
+            if (throwIoException) throw IOException("Network error")
+            return Response.success(ApiResponse(data = batchesToReturn))
+        }
     }
 
     private class FakeInvoiceOutletDao : InvoiceOutletDao {
+        val masterEntities = mutableMapOf<String, InvoiceOutletMasterEntity>()
+
         override suspend fun getAll(owner: String): List<InvoiceOutletEntity> = emptyList()
         override suspend fun getById(owner: String, id: Int): InvoiceOutletEntity? = null
         override suspend fun upsertAll(items: List<InvoiceOutletEntity>) {}
         override suspend fun upsert(item: InvoiceOutletEntity) {}
         override suspend fun clear(owner: String) {}
+        override suspend fun getMaster(owner: String): InvoiceOutletMasterEntity? = masterEntities[owner]
+        override suspend fun upsertMaster(item: InvoiceOutletMasterEntity) {
+            masterEntities[item.owner] = item
+        }
     }
 
     private companion object {
+        fun samplePlanDto(id: Int) = com.mhyddnn.mubarokappmobile.feature.plan.data.PlanDto(
+            idRencana = id,
+            tanggal = "2026-11-09",
+            status = "DISETUJUI",
+            detailRencana = listOf(
+                com.mhyddnn.mubarokappmobile.feature.plan.data.PlanRouteDto(idDetailRencana = 1, idOutlet = 8, urutan = 1),
+            ),
+        )
+
         fun sampleInvoiceDto(id: Int) = InvoiceOutletDto(
             idInvoice = id,
             idOutlet = 8,

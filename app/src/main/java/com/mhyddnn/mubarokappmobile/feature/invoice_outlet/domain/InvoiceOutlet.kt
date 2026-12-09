@@ -52,3 +52,45 @@ sealed interface CreateInvoiceOutletOutcome {
     data class Created(val invoice: InvoiceOutlet) : CreateInvoiceOutletOutcome
     data object Queued : CreateInvoiceOutletOutcome
 }
+
+// ==================== MASTER DATA ====================
+
+data class InvoiceOutletOption(
+    val id: Int,
+    val name: String,
+)
+
+data class InvoicePlanOption(
+    val id: Int,
+    val label: String,
+    val tanggal: String?,
+    val outletIds: List<Int>,
+)
+
+data class InvoiceProductOption(
+    val id: Int,
+    val name: String,
+    val unit: String?,
+)
+
+data class InvoiceBatchOption(
+    val id: Int,
+    val produkId: Int,
+    val kodeBatch: String?,
+    val expiredDate: String,
+    val stok: Int,
+) {
+    val displayLabel: String get() {
+        val code = kodeBatch ?: "Batch #$id"
+        val exp = if (expiredDate.isNotBlank()) " · Exp: $expiredDate" else ""
+        return "$code$exp (Stok: $stok)"
+    }
+}
+
+data class InvoiceOutletMasterData(
+    val outlets: List<InvoiceOutletOption>,
+    val plans: List<InvoicePlanOption>,
+    val products: List<InvoiceProductOption>,
+    val batches: List<InvoiceBatchOption>,
+    val offlineMessage: String? = null,
+)

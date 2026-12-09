@@ -37,4 +37,10 @@ interface InvoiceOutletRepository {
 
     /** Hapus item antrean pending dari antrean lokal berdasarkan ID. */
     suspend fun discardPending(id: String)
+
+    /** Data master untuk form Invoice Outlet. Offline -> salinan terakhir di HP ([InvoiceOutletMasterData.offlineMessage]). */
+    suspend fun getMasterData(): Result<InvoiceOutletMasterData>
+
+    /** Salinan master terakhir di HP tanpa ke server; null = belum pernah dimuat online. */
+    suspend fun cachedMasterData(): InvoiceOutletMasterData?
 }

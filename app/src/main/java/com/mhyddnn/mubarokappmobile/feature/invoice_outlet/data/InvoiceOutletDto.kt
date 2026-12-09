@@ -6,6 +6,8 @@ import com.mhyddnn.mubarokappmobile.core.common.Page
 import com.mhyddnn.mubarokappmobile.core.network.Meta
 import com.mhyddnn.mubarokappmobile.core.sync.SyncQueueEntity
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.*
+import com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto
+import com.mhyddnn.mubarokappmobile.feature.plan.data.PlanDto
 import java.math.BigDecimal
 
 // ==================== INVOICE PAGINATION RESPONSE ====================
@@ -148,7 +150,7 @@ data class InvoiceBatchDto(
     val kodeBatch: String?,
 
     @SerializedName("expired_date")
-    val expiredDate: String,
+    val expiredDate: String?,
 
     @SerializedName("stok")
     val stok: Int
@@ -220,7 +222,7 @@ fun InvoiceOutletDto.toDomain(): InvoiceOutlet = InvoiceOutlet(
             produkName = detail.produk.namaProduk,
             batchId = detail.idBatch,
             kodeBatch = detail.batch.kodeBatch,
-            expiredDate = detail.batch.expiredDate,
+            expiredDate = detail.batch.expiredDate?.take(10).orEmpty(),
             qty = detail.qty,
             harga = detail.harga,
             subtotal = detail.subtotal,
@@ -270,3 +272,49 @@ fun SyncQueueEntity.toPendingInvoiceOutlet(): PendingInvoiceOutlet {
         failedMessage = error.takeIf { status == SyncQueueEntity.STATUS_FAILED },
     )
 }
+
+// ==================== MASTER DATA CACHE DTO & MAPPER ====================
+
+data class InvoiceOutletMasterCacheDto(
+    val outlets: List<MasterOptionDto>? = null,
+    val plans: List<PlanDto>? = null,
+    val products: List<InvoiceProdukDto>? = null,
+    val batches: List<InvoiceBatchDto>? = null,
+)
+
+fun InvoiceOutletMasterCacheDto.toDomain(offlineMessage: String? = null): InvoiceOutletMasterData =
+    InvoiceOutletMasterData(
+        outlets = outlets.orEmpty().map { dto ->
+            InvoiceOutletOption(
+                id = dto.id,
+                name = dto.name ?: "#${dto.id}",
+            )
+        },
+        plans = plans.orEmpty().map { dto ->
+            val outletIds = dto.detailRencana.orEmpty().mapNotNull { detail -> detail.idOutlet }
+            val labelDate = dto.tanggal?.take(10) ?: "-"
+            InvoicePlanOption(
+                id = dto.idRencana,
+                label = "Rencana #${dto.idRencana} ($labelDate)",
+                tanggal = dto.tanggal?.take(10),
+                outletIds = outletIds,
+            )
+        },
+        products = products.orEmpty().map { dto ->
+            InvoiceProductOption(
+                id = dto.idProduk,
+                name = dto.namaProduk,
+                unit = dto.satuan,
+            )
+        },
+        batches = batches.orEmpty().map { dto ->
+            InvoiceBatchOption(
+                id = dto.idBatch,
+                produkId = dto.idProduk,
+                kodeBatch = dto.kodeBatch,
+                expiredDate = dto.expiredDate?.take(10).orEmpty(),
+                stok = dto.stok,
+            )
+        },
+        offlineMessage = offlineMessage,
+    )

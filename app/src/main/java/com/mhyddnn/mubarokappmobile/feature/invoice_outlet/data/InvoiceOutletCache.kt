@@ -1,4 +1,3 @@
-
 package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data
 
 import androidx.room.Dao
@@ -59,4 +58,16 @@ interface InvoiceOutletDao {
         clear(owner)
         upsertAll(items)
     }
+
+    @Query("SELECT * FROM invoice_outlet_master_cache WHERE owner = :owner LIMIT 1")
+    suspend fun getMaster(owner: String): InvoiceOutletMasterEntity?
+
+    @Upsert
+    suspend fun upsertMaster(item: InvoiceOutletMasterEntity)
 }
+
+@Entity(tableName = "invoice_outlet_master_cache")
+data class InvoiceOutletMasterEntity(
+    @PrimaryKey val owner: String,
+    val json: String,
+)
