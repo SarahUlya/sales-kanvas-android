@@ -43,4 +43,7 @@ interface InvoiceOutletRepository {
 
     /** Salinan master terakhir di HP tanpa ke server; null = belum pernah dimuat online. */
     suspend fun cachedMasterData(): InvoiceOutletMasterData?
+
+    /** Mengambil saldo Stok Sales untuk plan tertentu (kondisi NORMAL). */
+    suspend fun getStokSales(idRencana: Int): Result<List<InvoiceStokSales>>
 }

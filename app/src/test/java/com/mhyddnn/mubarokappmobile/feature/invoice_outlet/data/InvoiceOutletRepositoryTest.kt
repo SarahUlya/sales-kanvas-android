@@ -325,6 +325,146 @@ class InvoiceOutletRepositoryTest {
         assertTrue("userB tidak boleh membaca cache milik userA", userBCached == null)
     }
 
+    @Test
+    fun getStokSales_validId_fetchesStokSalesSuccessfully() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi()
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getStokSales(12)
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val list = (result as Result.Success).data
+        assertEquals(1, list.size)
+        assertEquals(12, list.first().idRencana)
+        assertEquals(31, list.first().idBatch)
+        assertEquals(50, list.first().stok)
+        assertEquals(12, fakeApi.lastStokSalesIdRencana)
+        assertEquals("NORMAL", fakeApi.lastStokSalesKondisi)
+    }
+
+    @Test
+    fun getStokSales_requestsConditionNormal() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi()
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        repository.getStokSales(15)
+
+        assertEquals(15, fakeApi.lastStokSalesIdRencana)
+        assertEquals("NORMAL", fakeApi.lastStokSalesKondisi)
+    }
+
+    @Test
+    fun getStokSales_multiplePages_fetchesAllPagesAndCombines() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi().apply {
+            stokSalesPagesToReturn[1] = StokSalesPageDto(
+                items = listOf(
+                    StokSalesDto(idStokSales = 1, idRencana = 12, idBatch = 31, kondisi = "NORMAL", stok = 50),
+                ),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 1, limit = 100, total = 2, totalPages = 2),
+            )
+            stokSalesPagesToReturn[2] = StokSalesPageDto(
+                items = listOf(
+                    StokSalesDto(idStokSales = 2, idRencana = 12, idBatch = 32, kondisi = "NORMAL", stok = 30),
+                ),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 2, limit = 100, total = 2, totalPages = 2),
+            )
+        }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getStokSales(12)
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val list = (result as Result.Success).data
+        assertEquals("Harus mengumpulkan stok dari halaman 1 dan 2", 2, list.size)
+        assertEquals(31, list[0].idBatch)
+        assertEquals(32, list[1].idBatch)
+    }
+
+    @Test
+    fun getStokSales_doesNotMixDataFromDifferentPlans() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi().apply {
+            stokSalesPagesToReturn[1] = StokSalesPageDto(
+                items = listOf(
+                    StokSalesDto(idStokSales = 1, idRencana = 12, idBatch = 31, kondisi = "NORMAL", stok = 50),
+                    StokSalesDto(idStokSales = 2, idRencana = 99, idBatch = 32, kondisi = "NORMAL", stok = 100),
+                ),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 1, limit = 100, total = 2, totalPages = 1),
+            )
+        }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getStokSales(12)
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val list = (result as Result.Success).data
+        assertEquals(1, list.size)
+        assertEquals(12, list.first().idRencana)
+        assertEquals(31, list.first().idBatch)
+    }
+
+    @Test
+    fun getStokSales_apiError_forwardsAsResultError() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi().apply { throwIoException = true }
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getStokSales(12)
+
+        assertTrue("Result harus Error saat API gagal", result is Result.Error)
+    }
+
+    @Test
+    fun getStokSales_invalidIdRencana_rejectedWithoutCallingApi() = runBlocking {
+        val fakeApi = FakeInvoiceOutletApi()
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val resultZero = repository.getStokSales(0)
+        val resultNegative = repository.getStokSales(-5)
+
+        assertTrue("Result untuk idRencana=0 harus Error", resultZero is Result.Error)
+        assertTrue("Result untuk idRencana=-5 harus Error", resultNegative is Result.Error)
+        assertEquals("API tidak boleh dipanggil saat idRencana invalid", 0, fakeApi.stokSalesCallCount)
+    }
+
     private fun sampleNewInvoice() = NewInvoiceOutlet(
         outletId = 8,
         rencanaId = 12,
@@ -429,6 +569,43 @@ class InvoiceOutletRepositoryTest {
         override suspend fun getBatches(): Response<ApiResponse<List<InvoiceBatchDto>>> {
             if (throwIoException) throw IOException("Network error")
             return Response.success(ApiResponse(data = batchesToReturn))
+        }
+
+        var stokSalesCallCount = 0
+        var lastStokSalesIdRencana: Int? = null
+        var lastStokSalesKondisi: String? = null
+        var stokSalesPagesToReturn = mutableMapOf<Int, StokSalesPageDto>()
+
+        override suspend fun getStokSales(idRencana: Int?, kondisi: String, page: Int, limit: Int): Response<ApiResponse<StokSalesPageDto>> {
+            stokSalesCallCount++
+            lastStokSalesIdRencana = idRencana
+            lastStokSalesKondisi = kondisi
+            if (throwIoException) throw IOException("Network error")
+            httpErrorCode?.let { code ->
+                val errorResponseBody = """{"success":false,"message":"Server Error"}"""
+                    .toResponseBody("application/json".toMediaType())
+                return Response.error(code, errorResponseBody)
+            }
+            val defaultPage = StokSalesPageDto(
+                items = listOf(
+                    StokSalesDto(
+                        idStokSales = 1,
+                        idRencana = idRencana ?: 12,
+                        idBatch = 31,
+                        kondisi = kondisi,
+                        stok = 50,
+                        batch = StokSalesBatchDto(
+                            idBatch = 31,
+                            kodeBatch = "B1",
+                            expiredDate = "2027-12-31",
+                            produk = InvoiceProdukDto(3, "Jenang", "123", "Pcs", "AKTIF"),
+                        ),
+                    ),
+                ),
+                meta = com.mhyddnn.mubarokappmobile.core.network.Meta(page = 1, limit = limit, total = 1, totalPages = 1),
+            )
+            val pageDto = stokSalesPagesToReturn[page] ?: defaultPage
+            return Response.success(ApiResponse(data = pageDto))
         }
     }
 

@@ -45,4 +45,12 @@ interface InvoiceOutletApi {
 
     @GET("batch-produk")
     suspend fun getBatches(): Response<ApiResponse<List<InvoiceBatchDto>>>
+
+    @GET("stok-sales")
+    suspend fun getStokSales(
+        @Query("id_rencana") idRencana: Int? = null,
+        @Query("kondisi") kondisi: String = "NORMAL",
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100,
+    ): Response<ApiResponse<StokSalesPageDto>>
 }

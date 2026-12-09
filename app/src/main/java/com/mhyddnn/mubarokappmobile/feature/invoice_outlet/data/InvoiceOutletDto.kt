@@ -156,6 +156,47 @@ data class InvoiceBatchDto(
     val stok: Int
 )
 
+// ==================== STOK SALES RESPONSE ====================
+
+data class StokSalesPageDto(
+    val items: List<StokSalesDto>? = null,
+    val meta: Meta? = null,
+)
+
+data class StokSalesDto(
+    @SerializedName("id_stok_sales")
+    val idStokSales: Int,
+
+    @SerializedName("id_rencana")
+    val idRencana: Int,
+
+    @SerializedName("id_batch")
+    val idBatch: Int,
+
+    @SerializedName("kondisi")
+    val kondisi: String,
+
+    @SerializedName("stok")
+    val stok: Int,
+
+    @SerializedName("batch")
+    val batch: StokSalesBatchDto? = null,
+)
+
+data class StokSalesBatchDto(
+    @SerializedName("id_batch")
+    val idBatch: Int,
+
+    @SerializedName("kode_batch")
+    val kodeBatch: String? = null,
+
+    @SerializedName("expired_date")
+    val expiredDate: String? = null,
+
+    @SerializedName("produk")
+    val produk: InvoiceProdukDto? = null,
+)
+
 // ==================== CREATE INVOICE REQUEST ====================
 
 data class CreateInvoiceOutletRequest(
@@ -203,6 +244,34 @@ fun InvoiceOutletPageDto.toPage(): Page<InvoiceOutletDto> {
         limit = meta?.limit ?: 10,
         total = meta?.total ?: list.size,
         totalPages = meta?.totalPages ?: 1,
+    )
+}
+
+fun StokSalesPageDto.toPage(): Page<StokSalesDto> {
+    val list = items.orEmpty()
+    return Page(
+        items = list,
+        page = meta?.page ?: 1,
+        limit = meta?.limit ?: 10,
+        total = meta?.total ?: list.size,
+        totalPages = meta?.totalPages ?: 1,
+    )
+}
+
+fun StokSalesDto.toDomain(): InvoiceStokSales {
+    val prod = batch?.produk
+    val prodId = prod?.idProduk ?: 0
+    val prodName = prod?.namaProduk.orEmpty().ifBlank { if (prodId > 0) "Produk #$prodId" else "Produk" }
+    return InvoiceStokSales(
+        idRencana = idRencana,
+        idBatch = idBatch,
+        idProduk = prodId,
+        namaProduk = prodName,
+        satuan = prod?.satuan,
+        kodeBatch = batch?.kodeBatch,
+        expiredDate = batch?.expiredDate?.take(10).orEmpty(),
+        stok = stok,
+        kondisi = kondisi,
     )
 }
 

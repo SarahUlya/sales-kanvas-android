@@ -87,6 +87,24 @@ data class InvoiceBatchOption(
     }
 }
 
+data class InvoiceStokSales(
+    val idRencana: Int,
+    val idBatch: Int,
+    val idProduk: Int,
+    val namaProduk: String,
+    val satuan: String?,
+    val kodeBatch: String?,
+    val expiredDate: String,
+    val stok: Int,
+    val kondisi: String,
+) {
+    val displayLabel: String get() {
+        val code = kodeBatch ?: "Batch #$idBatch"
+        val exp = if (expiredDate.isNotBlank()) " · Exp: $expiredDate" else ""
+        return "$code$exp (Stok: $stok)"
+    }
+}
+
 data class InvoiceOutletMasterData(
     val outlets: List<InvoiceOutletOption>,
     val plans: List<InvoicePlanOption>,

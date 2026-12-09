@@ -207,6 +207,115 @@ class InvoiceOutletDtoTest {
         assertNull(pending.failedMessage)
     }
 
+    @Test
+    fun stokSalesPageDto_toPage_mapsCorrectly() {
+        val pageDto = StokSalesPageDto(
+            items = listOf(
+                StokSalesDto(
+                    idStokSales = 1,
+                    idRencana = 12,
+                    idBatch = 31,
+                    kondisi = "NORMAL",
+                    stok = 50,
+                ),
+            ),
+            meta = Meta(page = 1, limit = 100, total = 1, totalPages = 1),
+        )
+
+        val page = pageDto.toPage()
+
+        assertEquals(1, page.items.size)
+        assertEquals(1, page.page)
+        assertEquals(100, page.limit)
+        assertEquals(1, page.total)
+        assertEquals(1, page.totalPages)
+    }
+
+    @Test
+    fun stokSalesDto_toDomain_fullData_mapsAllFieldsCorrectly() {
+        val dto = StokSalesDto(
+            idStokSales = 15,
+            idRencana = 12,
+            idBatch = 31,
+            kondisi = "NORMAL",
+            stok = 50,
+            batch = StokSalesBatchDto(
+                idBatch = 31,
+                kodeBatch = "B1",
+                expiredDate = "2027-12-31T00:00:00.000Z",
+                produk = InvoiceProdukDto(
+                    idProduk = 3,
+                    namaProduk = "Jenang Kudus",
+                    barcode = "899123456",
+                    satuan = "Pcs",
+                    status = "AKTIF",
+                ),
+            ),
+        )
+
+        val domain = dto.toDomain()
+
+        assertEquals(12, domain.idRencana)
+        assertEquals(31, domain.idBatch)
+        assertEquals(3, domain.idProduk)
+        assertEquals("Jenang Kudus", domain.namaProduk)
+        assertEquals("Pcs", domain.satuan)
+        assertEquals("B1", domain.kodeBatch)
+        assertEquals("2027-12-31", domain.expiredDate)
+        assertEquals(50, domain.stok)
+        assertEquals("NORMAL", domain.kondisi)
+        assertEquals("B1 · Exp: 2027-12-31 (Stok: 50)", domain.displayLabel)
+    }
+
+    @Test
+    fun stokSalesDto_toDomain_nullBatchOrProduk_handlesNullsSafely() {
+        val dtoWithNullBatch = StokSalesDto(
+            idStokSales = 16,
+            idRencana = 12,
+            idBatch = 32,
+            kondisi = "NORMAL",
+            stok = 10,
+            batch = null,
+        )
+
+        val domain1 = dtoWithNullBatch.toDomain()
+
+        assertEquals(12, domain1.idRencana)
+        assertEquals(32, domain1.idBatch)
+        assertEquals(0, domain1.idProduk)
+        assertEquals("Produk", domain1.namaProduk)
+        assertNull(domain1.satuan)
+        assertNull(domain1.kodeBatch)
+        assertEquals("", domain1.expiredDate)
+        assertEquals(10, domain1.stok)
+        assertEquals("NORMAL", domain1.kondisi)
+        assertEquals("Batch #32 (Stok: 10)", domain1.displayLabel)
+
+        val dtoWithNullProduk = StokSalesDto(
+            idStokSales = 17,
+            idRencana = 12,
+            idBatch = 33,
+            kondisi = "RETUR",
+            stok = 5,
+            batch = StokSalesBatchDto(
+                idBatch = 33,
+                kodeBatch = "B33",
+                expiredDate = "2028-06-15",
+                produk = null,
+            ),
+        )
+
+        val domain2 = dtoWithNullProduk.toDomain()
+
+        assertEquals(33, domain2.idBatch)
+        assertEquals(0, domain2.idProduk)
+        assertEquals("Produk", domain2.namaProduk)
+        assertEquals("B33", domain2.kodeBatch)
+        assertEquals("2028-06-15", domain2.expiredDate)
+        assertEquals(5, domain2.stok)
+        assertEquals("RETUR", domain2.kondisi)
+    }
+
     private fun sampleInvoiceDto(id: Int): InvoiceOutletDto = InvoiceOutletDto(
         idInvoice = id,
         idOutlet = 8,

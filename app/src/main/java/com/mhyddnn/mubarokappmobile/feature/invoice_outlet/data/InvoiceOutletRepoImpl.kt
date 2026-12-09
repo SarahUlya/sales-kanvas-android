@@ -227,4 +227,42 @@ class InvoiceOutletRepoImpl @Inject constructor(
             ),
         )
     }
+
+    override suspend fun getStokSales(idRencana: Int): Result<List<InvoiceStokSales>> {
+        if (idRencana <= 0) {
+            return Result.Error("ID Rencana tidak valid")
+        }
+
+        val allStokSales = mutableListOf<InvoiceStokSales>()
+        var currentPage = 1
+        var totalPages = 1
+
+        while (currentPage <= totalPages) {
+            val response = safeApiCall {
+                api.getStokSales(
+                    idRencana = idRencana,
+                    kondisi = "NORMAL",
+                    page = currentPage,
+                    limit = 100,
+                )
+            }
+            if (response is Result.Error) {
+                return response
+            }
+            if (response is Result.Success) {
+                val pageData = response.data
+                val rawItems = pageData.items.orEmpty()
+                val items = rawItems
+                    .filter { it.idRencana == idRencana }
+                    .map { it.toDomain() }
+                allStokSales.addAll(items)
+                totalPages = pageData.meta?.totalPages ?: 1
+                if (rawItems.isEmpty() || currentPage >= totalPages) {
+                    break
+                }
+                currentPage++
+            }
+        }
+        return Result.Success(allStokSales)
+    }
 }
