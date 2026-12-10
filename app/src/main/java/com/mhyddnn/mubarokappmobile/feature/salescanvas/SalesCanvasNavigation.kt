@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.ui.InvoiceOutletListScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanDetailScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanFormScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanListScreen
@@ -74,7 +75,7 @@ fun NavGraphBuilder.salesCanvasGraph(navController: NavHostController) {
         PlanDetailScreen(onBack = onBack)
     }
     composable<SalesCanvasRoutes.Sale> {
-        SalesCanvasPlaceholderScreen(title = "Penjualan", onBack = onBack)
+        InvoiceOutletListScreen(onBack = onBack)
     }
     composable<SalesCanvasRoutes.Return> {
         SalesCanvasPlaceholderScreen(title = "Retur", onBack = onBack)
