@@ -55,6 +55,10 @@ fun InvoiceOutletFormUiState.toNewInvoiceOutlet(): Pair<NewInvoiceOutlet?, Map<S
             put("id_rencana", REQUIRED)
         } else if (rencanaId <= 0) {
             put("id_rencana", "ID Rencana tidak valid")
+        } else if (isLoadingStokSales) {
+            put("id_rencana", "Stok sales sedang dimuat, harap tunggu")
+        } else if (stokSalesError != null) {
+            put("id_rencana", "Stok sales gagal dimuat: $stokSalesError")
         }
 
         if (outletId == null) {
@@ -91,6 +95,11 @@ fun InvoiceOutletFormUiState.toNewInvoiceOutlet(): Pair<NewInvoiceOutlet?, Map<S
                     put("detailInvoice.$i.id_produk", REQUIRED)
                 } else if (row.produkId <= 0) {
                     put("detailInvoice.$i.id_produk", "ID Produk tidak valid")
+                } else if (!isLoadingStokSales && rencanaId != null && rencanaId > 0) {
+                    val hasProductInStok = stokSalesList.any { it.idProduk == row.produkId && it.kondisi == "NORMAL" }
+                    if (!hasProductInStok) {
+                        put("detailInvoice.$i.id_produk", "Produk tidak tersedia dalam stok sales plan terpilih")
+                    }
                 }
 
                 if (row.batchId == null) {

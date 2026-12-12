@@ -465,6 +465,46 @@ class InvoiceOutletRepositoryTest {
         assertEquals("API tidak boleh dipanggil saat idRencana invalid", 0, fakeApi.stokSalesCallCount)
     }
 
+    @Test
+    fun getInvoice_success_invoiceNotInCache_savesToCacheWithMaxPosition() = runBlocking {
+        val fakeDao = FakeInvoiceOutletDao()
+        val repository = InvoiceOutletRepoImpl(
+            api = FakeInvoiceOutletApi(),
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getInvoice(999)
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val cached = fakeDao.getById("tester", 999)
+        assertTrue("Invoice harus disimpan di cache meskipun sebelumnya belum ada", cached != null)
+        assertEquals(Int.MAX_VALUE, cached!!.position)
+    }
+
+    @Test
+    fun getInvoice_success_invoiceAlreadyInCache_preservesPreviousPosition() = runBlocking {
+        val fakeDao = FakeInvoiceOutletDao().apply {
+            upsert(InvoiceOutletEntity(owner = "tester", id = 50, position = 3, json = "{}"))
+        }
+        val repository = InvoiceOutletRepoImpl(
+            api = FakeInvoiceOutletApi(),
+            dao = fakeDao,
+            syncQueueDao = FakeSyncQueueDao(),
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val result = repository.getInvoice(50)
+
+        assertTrue("Result harus Success", result is Result.Success)
+        val cached = fakeDao.getById("tester", 50)
+        assertTrue("Invoice harus ada di cache", cached != null)
+        assertEquals("Posisi sebelumnya harus dipertahankan", 3, cached!!.position)
+    }
+
     private fun sampleNewInvoice() = NewInvoiceOutlet(
         outletId = 8,
         rencanaId = 12,
@@ -611,12 +651,26 @@ class InvoiceOutletRepositoryTest {
 
     private class FakeInvoiceOutletDao : InvoiceOutletDao {
         val masterEntities = mutableMapOf<String, InvoiceOutletMasterEntity>()
+        val invoiceEntities = mutableMapOf<String, InvoiceOutletEntity>()
 
-        override suspend fun getAll(owner: String): List<InvoiceOutletEntity> = emptyList()
-        override suspend fun getById(owner: String, id: Int): InvoiceOutletEntity? = null
-        override suspend fun upsertAll(items: List<InvoiceOutletEntity>) {}
-        override suspend fun upsert(item: InvoiceOutletEntity) {}
-        override suspend fun clear(owner: String) {}
+        override suspend fun getAll(owner: String): List<InvoiceOutletEntity> =
+            invoiceEntities.values.filter { it.owner == owner }.sortedBy { it.position }
+
+        override suspend fun getById(owner: String, id: Int): InvoiceOutletEntity? =
+            invoiceEntities["$owner-$id"]
+
+        override suspend fun upsertAll(items: List<InvoiceOutletEntity>) {
+            items.forEach { upsert(it) }
+        }
+
+        override suspend fun upsert(item: InvoiceOutletEntity) {
+            invoiceEntities["${item.owner}-${item.id}"] = item
+        }
+
+        override suspend fun clear(owner: String) {
+            invoiceEntities.entries.removeIf { it.value.owner == owner }
+        }
+
         override suspend fun getMaster(owner: String): InvoiceOutletMasterEntity? = masterEntities[owner]
         override suspend fun upsertMaster(item: InvoiceOutletMasterEntity) {
             masterEntities[item.owner] = item

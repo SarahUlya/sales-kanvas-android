@@ -271,6 +271,73 @@ class InvoiceOutletFormTest {
     }
 
     @Test
+    fun toNewInvoiceOutlet_productNotAvailableInStokSales_failsValidation() {
+        val stokSalesList = listOf(
+            sampleStokSales(idBatch = 31, idProduk = 3, stok = 10),
+        )
+
+        val state = InvoiceOutletFormUiState(
+            rencanaId = 12,
+            outletId = 8,
+            tanggal = "2026-11-09",
+            status = "DRAFT",
+            jenisTransaksi = "TUNAI",
+            stokSalesList = stokSalesList,
+            details = listOf(
+                InvoiceDetailRow(produkId = 999, batchId = 31, qty = 2, harga = 50000.0),
+            ),
+        )
+
+        val (invoice, errors) = state.toNewInvoiceOutlet()
+
+        assertNull(invoice)
+        assertEquals("Produk tidak tersedia dalam stok sales plan terpilih", errors["detailInvoice.0.id_produk"])
+    }
+
+    @Test
+    fun toNewInvoiceOutlet_stokSalesLoading_failsValidation() {
+        val state = InvoiceOutletFormUiState(
+            rencanaId = 12,
+            outletId = 8,
+            tanggal = "2026-11-09",
+            status = "DRAFT",
+            jenisTransaksi = "TUNAI",
+            isLoadingStokSales = true,
+            stokSalesList = emptyList(),
+            details = listOf(
+                InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 50000.0),
+            ),
+        )
+
+        val (invoice, errors) = state.toNewInvoiceOutlet()
+
+        assertNull(invoice)
+        assertEquals("Stok sales sedang dimuat, harap tunggu", errors["id_rencana"])
+    }
+
+    @Test
+    fun toNewInvoiceOutlet_stokSalesEmpty_failsValidation() {
+        val state = InvoiceOutletFormUiState(
+            rencanaId = 12,
+            outletId = 8,
+            tanggal = "2026-11-09",
+            status = "DRAFT",
+            jenisTransaksi = "TUNAI",
+            isLoadingStokSales = false,
+            stokSalesList = emptyList(),
+            details = listOf(
+                InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 50000.0),
+            ),
+        )
+
+        val (invoice, errors) = state.toNewInvoiceOutlet()
+
+        assertNull(invoice)
+        assertEquals("Produk tidak tersedia dalam stok sales plan terpilih", errors["detailInvoice.0.id_produk"])
+        assertEquals("Stok batch tidak ditemukan pada plan terpilih", errors["detailInvoice.0.id_batch"])
+    }
+
+    @Test
     fun toNewInvoiceOutlet_validComplete_serializesToBackendRequestJson() {
         val state = InvoiceOutletFormUiState(
             rencanaId = 12,

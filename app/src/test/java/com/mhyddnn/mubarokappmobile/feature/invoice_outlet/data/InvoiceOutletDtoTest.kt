@@ -69,6 +69,8 @@ class InvoiceOutletDtoTest {
         assertEquals(100, domain.id)
         assertEquals(8, domain.outletId)
         assertEquals("Toko Mubarok", domain.outletName)
+        assertEquals("Jl. Raya No. 1", domain.outletAlamat)
+        assertEquals("08123456789", domain.outletNoHp)
         assertEquals(12, domain.rencanaId)
         assertEquals("2026-11-09", domain.tanggal)
         assertEquals("100000.00", domain.total)
@@ -80,12 +82,47 @@ class InvoiceOutletDtoTest {
         assertEquals(501, detail.id)
         assertEquals(3, detail.produkId)
         assertEquals("Kue Jenang", detail.produkName)
+        assertEquals("Pcs", detail.satuan)
         assertEquals(31, detail.batchId)
         assertEquals("BATCH-001", detail.kodeBatch)
         assertEquals("2027-12-31", detail.expiredDate)
         assertEquals(2, detail.qty)
         assertEquals("50000.00", detail.harga)
         assertEquals("100000.00", detail.subtotal)
+    }
+
+    @Test
+    fun toDomain_nullOrEmptyDatesAndStrings_handlesSafelyWithoutCrash() {
+        val dto = sampleInvoiceDto(id = 200).copy(
+            tanggal = "",
+            total = "",
+            status = "",
+            detailInvoice = listOf(
+                InvoiceDetailDto(
+                    idDetailInvoice = 601,
+                    idInvoice = 200,
+                    idProduk = 4,
+                    idBatch = 32,
+                    qty = 1,
+                    harga = "",
+                    subtotal = "",
+                    produk = InvoiceProdukDto(4, "Nastar", null, null, null),
+                    batch = InvoiceBatchDto(32, 4, null, null, 0),
+                ),
+            ),
+        )
+
+        val domain = dto.toDomain()
+
+        assertEquals("", domain.tanggal)
+        assertEquals("", domain.total)
+        assertEquals("", domain.status)
+        val detail = domain.details.single()
+        assertNull(detail.satuan)
+        assertNull(detail.kodeBatch)
+        assertEquals("", detail.expiredDate)
+        assertEquals("", detail.harga)
+        assertEquals("", detail.subtotal)
     }
 
     @Test

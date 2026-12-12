@@ -24,7 +24,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.mhyddnn.mubarokappmobile.core.common.Formatters
+import com.mhyddnn.mubarokappmobile.core.designsystem.AppIcon
+import com.mhyddnn.mubarokappmobile.core.designsystem.AppIconButton
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppScaffold
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppSpinner
 import com.mhyddnn.mubarokappmobile.core.designsystem.AppTextButton
@@ -49,6 +53,8 @@ import com.mhyddnn.mubarokappmobile.ui.theme.MubarokAppTheme
  */
 @Composable
 fun InvoiceOutletListScreen(
+    onInvoiceClick: ((Int) -> Unit)? = null,
+    onAddClick: (() -> Unit)? = null,
     onBack: () -> Unit,
     viewModel: InvoiceOutletListViewModel = hiltViewModel(),
 ) {
@@ -57,6 +63,17 @@ fun InvoiceOutletListScreen(
     AppScaffold(
         title = "Invoice Outlet",
         onBack = onBack,
+        actions = {
+            if (onAddClick != null) {
+                AppIconButton(onClick = onAddClick) {
+                    AppIcon(
+                        Icons.Default.Add,
+                        contentDescription = "Tambah invoice",
+                        tint = AppTheme.colors.onPrimaryContainer,
+                    )
+                }
+            }
+        },
     ) {
         val contentModifier = Modifier
             .fillMaxSize()
@@ -72,6 +89,7 @@ fun InvoiceOutletListScreen(
                 EmptyView(message = "Belum ada invoice outlet", modifier = contentModifier)
             else -> InvoiceOutletList(
                 state = state,
+                onInvoiceClick = onInvoiceClick,
                 onRefresh = viewModel::refresh,
                 onLoadMore = viewModel::loadMore,
                 onRetryPending = viewModel::retryPending,
@@ -85,6 +103,7 @@ fun InvoiceOutletListScreen(
 @Composable
 private fun InvoiceOutletList(
     state: InvoiceOutletListUiState,
+    onInvoiceClick: ((Int) -> Unit)? = null,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onRetryPending: (String) -> Unit,
@@ -122,6 +141,7 @@ private fun InvoiceOutletList(
                     ).joinToString(" · ").ifBlank { null },
                     trailingValue = invoice.total.ifBlank { invoice.tanggal.let { Formatters.displayIsoDate(it) } },
                     trailingLabel = "Total / Tgl",
+                    onClick = onInvoiceClick?.let { { it(invoice.id) } },
                     chips = {
                         if (invoice.status.isNotBlank()) {
                             StatusChip(

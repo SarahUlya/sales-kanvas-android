@@ -88,11 +88,14 @@ class InvoiceOutletRepoImpl @Inject constructor(
         val owner = owner()
 
         if (result is Result.Success && owner != null) {
-            dao.getById(owner, id)?.let { cached ->
-                dao.upsert(
-                    cached.copy(json = gson.toJson(result.data))
-                )
-            }
+            val existing = dao.getById(owner, id)
+            val entity = InvoiceOutletEntity(
+                owner = owner,
+                id = id,
+                position = existing?.position ?: Int.MAX_VALUE,
+                json = gson.toJson(result.data),
+            )
+            dao.upsert(entity)
         }
 
         return result.map(InvoiceOutletDto::toDomain)

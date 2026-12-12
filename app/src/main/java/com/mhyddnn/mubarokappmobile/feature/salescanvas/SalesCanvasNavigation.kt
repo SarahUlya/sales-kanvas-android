@@ -5,7 +5,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.ui.InvoiceOutletFormScreen
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.ui.InvoiceOutletListScreen
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.ui.InvoiceOutletListViewModel
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanDetailScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanFormScreen
 import com.mhyddnn.mubarokappmobile.feature.plan.ui.PlanListScreen
@@ -19,6 +21,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mhyddnn.mubarokappmobile.feature.visit.ui.VisitListViewModel
 import com.mhyddnn.mubarokappmobile.feature.salescanvas.ui.SalesCanvasViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.ui.InvoiceOutletDetailScreen
 
 object SalesCanvasRoutes {
     @Serializable data object Visit
@@ -30,6 +33,8 @@ object SalesCanvasRoutes {
     /** Dibaca `PlanDetailViewModel` lewat `SavedStateHandle.toRoute()`. */
     @Serializable data class PlanDetail(val id: Int)
     @Serializable data object Sale
+    @Serializable data class InvoiceOutletDetail(val id: Int)
+    @Serializable data object InvoiceOutletCreate
     @Serializable data object Return
     @Serializable data object Billing
 }
@@ -74,8 +79,33 @@ fun NavGraphBuilder.salesCanvasGraph(navController: NavHostController) {
     composable<SalesCanvasRoutes.PlanDetail> {
         PlanDetailScreen(onBack = onBack)
     }
-    composable<SalesCanvasRoutes.Sale> {
-        InvoiceOutletListScreen(onBack = onBack)
+    composable<SalesCanvasRoutes.Sale> { backStackEntry ->
+        val viewModel: InvoiceOutletListViewModel = hiltViewModel(backStackEntry)
+        InvoiceOutletListScreen(
+            onInvoiceClick = { id -> navController.navigate(SalesCanvasRoutes.InvoiceOutletDetail(id)) },
+            onBack = onBack,
+            onAddClick = { navController.navigate(SalesCanvasRoutes.InvoiceOutletCreate) },
+            viewModel = viewModel,
+        )
+    }
+    composable<SalesCanvasRoutes.InvoiceOutletDetail> {
+        InvoiceOutletDetailScreen(onBack = onBack)
+    }
+    composable<SalesCanvasRoutes.InvoiceOutletCreate> {
+        val invoiceListEntry = navController.getBackStackEntry<SalesCanvasRoutes.Sale>()
+        val invoiceListViewModel: InvoiceOutletListViewModel = hiltViewModel(invoiceListEntry)
+
+        InvoiceOutletFormScreen(
+            onCreated = {
+                invoiceListViewModel.refresh()
+                navController.popBackStack()
+            },
+            onQueued = {
+                invoiceListViewModel.refresh()
+                navController.popBackStack()
+            },
+            onBack = onBack,
+        )
     }
     composable<SalesCanvasRoutes.Return> {
         SalesCanvasPlaceholderScreen(title = "Retur", onBack = onBack)

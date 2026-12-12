@@ -279,22 +279,25 @@ fun InvoiceOutletDto.toDomain(): InvoiceOutlet = InvoiceOutlet(
     id = idInvoice,
     outletId = idOutlet,
     outletName = outlet.namaOutlet,
+    outletAlamat = outlet.alamat,
+    outletNoHp = outlet.noHp,
     rencanaId = idRencana,
-    tanggal = tanggal.take(10),
-    total = total,
-    status = status,
+    tanggal = (tanggal as String?).orEmpty().take(10),
+    total = (total as String?).orEmpty(),
+    status = (status as String?).orEmpty(),
     jenisTransaksi = jenisTransaksi,
-    details = detailInvoice.map { detail ->
+    details = (detailInvoice as List<InvoiceDetailDto>?).orEmpty().map { detail ->
         InvoiceOutletDetail(
             id = detail.idDetailInvoice,
             produkId = detail.idProduk,
             produkName = detail.produk.namaProduk,
+            satuan = detail.produk.satuan,
             batchId = detail.idBatch,
             kodeBatch = detail.batch.kodeBatch,
             expiredDate = detail.batch.expiredDate?.take(10).orEmpty(),
             qty = detail.qty,
-            harga = detail.harga,
-            subtotal = detail.subtotal,
+            harga = (detail.harga as String?).orEmpty(),
+            subtotal = (detail.subtotal as String?).orEmpty(),
         )
     },
 )
