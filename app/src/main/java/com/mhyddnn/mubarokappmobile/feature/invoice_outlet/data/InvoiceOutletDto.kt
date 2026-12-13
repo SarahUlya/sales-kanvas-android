@@ -390,3 +390,82 @@ fun InvoiceOutletMasterCacheDto.toDomain(offlineMessage: String? = null): Invoic
         },
         offlineMessage = offlineMessage,
     )
+
+// ==================== PEMBAYARAN INVOICE DTO & MAPPER ====================
+
+data class PembayaranInvoiceDto(
+    @SerializedName("id_pembayaran")
+    val idPembayaran: Int,
+
+    @SerializedName("id_invoice")
+    val idInvoice: Int,
+
+    @SerializedName("tanggal")
+    val tanggal: String,
+
+    @SerializedName("jumlah")
+    val jumlah: String,
+
+    @SerializedName("metode")
+    val metode: String,
+
+    @SerializedName("invoice")
+    val invoice: PembayaranInvoiceRelationDto? = null,
+)
+
+data class PembayaranInvoiceRelationDto(
+    @SerializedName("id_invoice")
+    val idInvoice: Int,
+
+    @SerializedName("total")
+    val total: String?,
+
+    @SerializedName("status")
+    val status: String?,
+)
+
+data class CreatePembayaranInvoiceRequest(
+    @SerializedName("id_invoice")
+    val idInvoice: Int,
+
+    @SerializedName("tanggal")
+    val tanggal: String,
+
+    @SerializedName("jumlah")
+    val jumlah: BigDecimal,
+
+    @SerializedName("metode")
+    val metode: String,
+)
+
+fun PembayaranInvoiceDto.toDomain(): PembayaranInvoice = PembayaranInvoice(
+    id = idPembayaran,
+    invoiceId = idInvoice,
+    tanggal = (tanggal as String?).orEmpty().take(10),
+    jumlah = (jumlah as String?).orEmpty(),
+    metode = metode,
+    invoiceTotal = invoice?.total,
+    invoiceStatus = invoice?.status,
+)
+
+fun NewPembayaranInvoice.toRequest(): CreatePembayaranInvoiceRequest = CreatePembayaranInvoiceRequest(
+    idInvoice = invoiceId,
+    tanggal = tanggal,
+    jumlah = jumlah,
+    metode = metode,
+)
+
+fun SyncQueueEntity.toPendingPembayaran(): PendingPembayaranInvoice {
+    val request = runCatching {
+        Gson().fromJson(body, CreatePembayaranInvoiceRequest::class.java)
+    }.getOrNull()
+
+    return PendingPembayaranInvoice(
+        id = id,
+        invoiceId = request?.idInvoice ?: 0,
+        tanggal = request?.tanggal.orEmpty(),
+        jumlah = request?.jumlah?.toPlainString().orEmpty(),
+        metode = request?.metode.orEmpty(),
+        failedMessage = error.takeIf { status == SyncQueueEntity.STATUS_FAILED },
+    )
+}

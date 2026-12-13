@@ -53,4 +53,16 @@ interface InvoiceOutletApi {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 100,
     ): Response<ApiResponse<StokSalesPageDto>>
+
+    @GET("pembayaran-invoice")
+    suspend fun getPembayaranInvoices(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100,
+    ): Response<ApiResponse<List<PembayaranInvoiceDto>>>
+
+    @POST("pembayaran-invoice")
+    suspend fun createPembayaranInvoice(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: CreatePembayaranInvoiceRequest,
+    ): Response<ApiResponse<PembayaranInvoiceDto>>
 }

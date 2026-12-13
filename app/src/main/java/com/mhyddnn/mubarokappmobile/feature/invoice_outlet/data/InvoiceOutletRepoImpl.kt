@@ -20,6 +20,8 @@ import java.util.UUID
 import javax.inject.Inject
 
 private const val KIND_INVOICE_OUTLET_CREATE = "invoice-outlet-create"
+private const val KIND_PEMBAYARAN_INVOICE_CREATE = "pembayaran-invoice-create"
+
 
 class InvoiceOutletRepoImpl @Inject constructor(
     private val api: InvoiceOutletApi,
@@ -267,5 +269,62 @@ class InvoiceOutletRepoImpl @Inject constructor(
             }
         }
         return Result.Success(allStokSales)
+    }
+
+    override suspend fun getPembayaranInvoices(): Result<List<PembayaranInvoice>> {
+        val response = safeApiCall { api.getPembayaranInvoices() }
+        return response.map { list -> list.map { it.toDomain() } }
+    }
+
+    override suspend fun createPembayaran(
+        pembayaran: NewPembayaranInvoice,
+    ): Result<CreatePembayaranInvoiceOutcome> {
+        val owner = owner() ?: return Result.Error("Belum login")
+        val request = pembayaran.toRequest()
+        val key = UUID.randomUUID().toString()
+
+        val result = safeApiCall {
+            api.createPembayaranInvoice(key, request)
+        }
+
+        if (result !is Result.Error || !result.isTransient()) {
+            return result.map { dto -> CreatePembayaranInvoiceOutcome.Created(dto.toDomain()) }
+        }
+
+        syncQueueDao.insert(
+            SyncQueueEntity(
+                id = key,
+                owner = owner,
+                kind = KIND_PEMBAYARAN_INVOICE_CREATE,
+                path = "pembayaran-invoice",
+                body = gson.toJson(request),
+            ),
+        )
+        syncScheduler.schedule()
+
+        return Result.Success(CreatePembayaranInvoiceOutcome.Queued)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val pendingPembayaran: Flow<List<PendingPembayaranInvoice>> =
+        sessionManager.session.flatMapLatest { session ->
+            if (session == null) {
+                flowOf(emptyList())
+            } else {
+                syncQueueDao.observe(session.username, KIND_PEMBAYARAN_INVOICE_CREATE).map { items ->
+                    items.map { it.toPendingPembayaran() }
+                }
+            }
+        }
+
+    override suspend fun retryPembayaranPending(id: String) {
+        val owner = owner() ?: return
+        syncQueueDao.retry(id, owner)
+        syncScheduler.schedule()
+    }
+
+    override suspend fun discardPembayaranPending(id: String) {
+        val owner = owner() ?: return
+        syncQueueDao.delete(id, owner)
     }
 }

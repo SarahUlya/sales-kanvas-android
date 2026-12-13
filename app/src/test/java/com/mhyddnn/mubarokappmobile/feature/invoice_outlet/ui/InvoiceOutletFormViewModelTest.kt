@@ -78,6 +78,11 @@ class InvoiceOutletFormViewModelTest {
         override val pendingInvoices: Flow<List<PendingInvoiceOutlet>> = flowOf(emptyList())
         override suspend fun retryPending(id: String) {}
         override suspend fun discardPending(id: String) {}
+        override suspend fun getPembayaranInvoices(): Result<List<PembayaranInvoice>> = Result.Success(emptyList())
+        override suspend fun createPembayaran(pembayaran: NewPembayaranInvoice): Result<CreatePembayaranInvoiceOutcome> = Result.Success(CreatePembayaranInvoiceOutcome.Created(PembayaranInvoice(1, 101, "2026-11-09", "100000.00", "TUNAI")))
+        override val pendingPembayaran: Flow<List<PendingPembayaranInvoice>> = flowOf(emptyList())
+        override suspend fun retryPembayaranPending(id: String) {}
+        override suspend fun discardPembayaranPending(id: String) {}
 
         override suspend fun getMasterData(): Result<InvoiceOutletMasterData> = masterDataResult
         override suspend fun cachedMasterData(): InvoiceOutletMasterData? = cachedMaster

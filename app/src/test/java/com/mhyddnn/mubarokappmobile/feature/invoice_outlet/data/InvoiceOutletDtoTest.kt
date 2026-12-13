@@ -5,6 +5,8 @@ import com.mhyddnn.mubarokappmobile.core.network.Meta
 import com.mhyddnn.mubarokappmobile.core.sync.SyncQueueEntity
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.NewInvoiceOutlet
 import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.NewInvoiceOutletDetail
+import com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain.NewPembayaranInvoice
+import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -402,4 +404,47 @@ class InvoiceOutletDtoTest {
             ),
         ),
     )
+
+    @Test
+    fun pembayaranInvoiceDto_toDomain_mapsCorrectly() {
+        val dto = PembayaranInvoiceDto(
+            idPembayaran = 10,
+            idInvoice = 101,
+            tanggal = "2026-11-09T00:00:00.000Z",
+            jumlah = "250000.00",
+            metode = "TUNAI",
+            invoice = PembayaranInvoiceRelationDto(
+                idInvoice = 101,
+                total = "1000000.00",
+                status = "KREDIT",
+            ),
+        )
+
+        val domain = dto.toDomain()
+
+        assertEquals(10, domain.id)
+        assertEquals(101, domain.invoiceId)
+        assertEquals("2026-11-09", domain.tanggal)
+        assertEquals("250000.00", domain.jumlah)
+        assertEquals("TUNAI", domain.metode)
+        assertEquals("1000000.00", domain.invoiceTotal)
+        assertEquals("KREDIT", domain.invoiceStatus)
+    }
+
+    @Test
+    fun newPembayaranInvoice_toRequest_mapsCorrectly() {
+        val newPembayaran = NewPembayaranInvoice(
+            invoiceId = 101,
+            tanggal = "2026-11-09",
+            jumlah = BigDecimal("250000.0"),
+            metode = "TRANSFER",
+        )
+
+        val request = newPembayaran.toRequest()
+
+        assertEquals(101, request.idInvoice)
+        assertEquals("2026-11-09", request.tanggal)
+        assertEquals(0, BigDecimal("250000.0").compareTo(request.jumlah))
+        assertEquals("TRANSFER", request.metode)
+    }
 }

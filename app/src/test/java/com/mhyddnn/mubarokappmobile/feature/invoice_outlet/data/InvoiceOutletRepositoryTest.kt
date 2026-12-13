@@ -647,6 +647,12 @@ class InvoiceOutletRepositoryTest {
             val pageDto = stokSalesPagesToReturn[page] ?: defaultPage
             return Response.success(ApiResponse(data = pageDto))
         }
+
+        override suspend fun getPembayaranInvoices(page: Int, limit: Int): Response<ApiResponse<List<PembayaranInvoiceDto>>> =
+            Response.success(ApiResponse(data = emptyList()))
+
+        override suspend fun createPembayaranInvoice(idempotencyKey: String, body: CreatePembayaranInvoiceRequest): Response<ApiResponse<PembayaranInvoiceDto>> =
+            Response.success(ApiResponse(data = PembayaranInvoiceDto(1, 101, "2026-11-09", "100000.00", "TUNAI")))
     }
 
     private class FakeInvoiceOutletDao : InvoiceOutletDao {

@@ -46,4 +46,24 @@ interface InvoiceOutletRepository {
 
     /** Mengambil saldo Stok Sales untuk plan tertentu (kondisi NORMAL). */
     suspend fun getStokSales(idRencana: Int): Result<List<InvoiceStokSales>>
+
+    /** Mengambil daftar pembayaran invoice. */
+    suspend fun getPembayaranInvoices(): Result<List<PembayaranInvoice>>
+
+    /**
+     * Membuat pembayaran invoice melalui server.
+     * Online dulu; gagal sementara / offline → [CreatePembayaranInvoiceOutcome.Queued].
+     */
+    suspend fun createPembayaran(
+        pembayaran: NewPembayaranInvoice,
+    ): Result<CreatePembayaranInvoiceOutcome>
+
+    /** Pembayaran invoice yang belum diterima server (dalam antrean sinkron), terbaru dulu. */
+    val pendingPembayaran: Flow<List<PendingPembayaranInvoice>>
+
+    /** Coba kirim ulang item antrean pending pembayaran berdasarkan ID. */
+    suspend fun retryPembayaranPending(id: String)
+
+    /** Hapus item antrean pending pembayaran dari antrean lokal berdasarkan ID. */
+    suspend fun discardPembayaranPending(id: String)
 }

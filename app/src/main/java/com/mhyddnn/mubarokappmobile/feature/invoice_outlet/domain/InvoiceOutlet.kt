@@ -1,5 +1,7 @@
 package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.domain
 
+import java.math.BigDecimal
+
 data class InvoiceOutlet(
     val id: Int,
     val outletId: Int,
@@ -115,3 +117,36 @@ data class InvoiceOutletMasterData(
     val batches: List<InvoiceBatchOption>,
     val offlineMessage: String? = null,
 )
+
+// ==================== PEMBAYARAN INVOICE ====================
+
+data class PembayaranInvoice(
+    val id: Int,
+    val invoiceId: Int,
+    val tanggal: String,
+    val jumlah: String,
+    val metode: String,
+    val invoiceTotal: String? = null,
+    val invoiceStatus: String? = null,
+)
+
+data class NewPembayaranInvoice(
+    val invoiceId: Int,
+    val tanggal: String,
+    val jumlah: BigDecimal,
+    val metode: String,
+)
+
+data class PendingPembayaranInvoice(
+    val id: String,
+    val invoiceId: Int,
+    val tanggal: String,
+    val jumlah: String,
+    val metode: String,
+    val failedMessage: String?,
+)
+
+sealed interface CreatePembayaranInvoiceOutcome {
+    data class Created(val pembayaran: PembayaranInvoice) : CreatePembayaranInvoiceOutcome
+    data object Queued : CreatePembayaranInvoiceOutcome
+}
