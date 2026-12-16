@@ -152,19 +152,11 @@ private fun InvoiceOutletFormContent(
                 )
                 AppDropdown(
                     label = "Status",
-                    items = listOf("DRAFT"),
+                    items = listOf("TUNAI", "KREDIT"),
                     selected = state.status,
                     onSelected = { s -> onEdit { it.copy(status = s) } },
                     itemLabel = { it },
                     errorText = err["status"],
-                )
-                AppDropdown(
-                    label = "Jenis Transaksi",
-                    items = listOf("TUNAI", "KREDIT", "SAMPLE"),
-                    selected = state.jenisTransaksi,
-                    onSelected = { t -> onEdit { it.copy(jenisTransaksi = t) } },
-                    itemLabel = { it },
-                    errorText = err["jenis_transaksi"],
                 )
             }
         }
@@ -209,12 +201,13 @@ private fun InvoiceOutletFormContent(
 
         // Details Section
         val normalStokSales = state.stokSalesList.filter { it.kondisi == "NORMAL" }
-        val availableProductIds = normalStokSales.map { it.idProduk }.toSet()
-        val availableProducts = if (state.rencanaId != null && state.rencanaId > 0 && !state.isLoadingStokSales && normalStokSales.isNotEmpty()) {
+        val availableStokSales = normalStokSales.filter { it.stok > 0 }
+        val availableProductIds = availableStokSales.map { it.idProduk }.toSet()
+        val availableProducts = if (state.rencanaId != null && state.rencanaId > 0 && !state.isLoadingStokSales && availableStokSales.isNotEmpty()) {
             val masterProds = master.products.filter { it.id in availableProductIds }
             val missingIds = availableProductIds - masterProds.map { it.id }.toSet()
             val extraProds = missingIds.mapNotNull { id ->
-                normalStokSales.firstOrNull { it.idProduk == id }?.let { s ->
+                availableStokSales.firstOrNull { it.idProduk == id }?.let { s ->
                     InvoiceProductOption(id = s.idProduk, name = s.namaProduk, unit = s.satuan)
                 }
             }
@@ -250,7 +243,7 @@ private fun InvoiceOutletFormContent(
             )
 
             val availableBatches = if (productDropdownEnabled && row.produkId != null) {
-                normalStokSales.filter { it.idProduk == row.produkId }
+                normalStokSales.filter { it.idProduk == row.produkId && it.stok > 0 }
             } else {
                 emptyList()
             }
@@ -277,8 +270,15 @@ private fun InvoiceOutletFormContent(
                 enabled = batchDropdownEnabled,
             )
 
+            val selectedBatchStok = availableBatches.firstOrNull { it.idBatch == row.batchId }
+            val qtyLabel = if (selectedBatchStok != null) {
+                "Kuantitas (Maks: ${selectedBatchStok.stok})"
+            } else {
+                "Kuantitas"
+            }
+
             QuantityInputField(
-                label = "Kuantitas",
+                label = qtyLabel,
                 value = row.qty,
                 onValueChange = { q -> onUpdateDetail(i, row.copy(qty = q)) },
                 errorText = err["detailInvoice.$i.qty"],

@@ -32,7 +32,7 @@ interface InvoiceOutletApi {
     ): Response<ApiResponse<InvoiceOutletDto>>
 
     @GET("master/outlet")
-    suspend fun getOutlets(): Response<ApiResponse<List<MasterOptionDto>>>
+    suspend fun getOutlets(): Response<ApiResponse<List<InvoiceOutletMasterDto>>>
 
     @GET("master/product")
     suspend fun getProducts(): Response<ApiResponse<List<InvoiceProdukDto>>>

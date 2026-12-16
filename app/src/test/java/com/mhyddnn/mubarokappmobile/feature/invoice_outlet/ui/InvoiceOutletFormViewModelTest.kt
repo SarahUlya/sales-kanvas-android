@@ -59,7 +59,7 @@ class InvoiceOutletFormViewModelTest {
         var stokSalesDelay: Long = 0
         var createInvoiceResult: Result<CreateInvoiceOutletOutcome> = Result.Success(
             CreateInvoiceOutletOutcome.Created(
-                InvoiceOutlet(id = 1, outletId = 1, outletName = "Outlet A", rencanaId = 10, tanggal = "2026-11-09", total = "50000", status = "DRAFT", jenisTransaksi = "TUNAI", details = emptyList())
+                InvoiceOutlet(id = 1, outletId = 1, outletName = "Outlet A", rencanaId = 10, tanggal = "2026-11-09", total = "50000", status = "TUNAI", jenisTransaksi = "TUNAI", details = emptyList())
             )
         )
         var customCreateInvoice: (suspend (NewInvoiceOutlet) -> Result<CreateInvoiceOutletOutcome>)? = null
@@ -268,8 +268,7 @@ class InvoiceOutletFormViewModelTest {
             it.copy(
                 outletId = 1,
                 tanggal = "2026-11-09",
-                status = "DRAFT",
-                jenisTransaksi = "TUNAI",
+                status = "TUNAI",
                 details = listOf(InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 25000.0)),
             )
         }
@@ -299,8 +298,7 @@ class InvoiceOutletFormViewModelTest {
             it.copy(
                 outletId = 1,
                 tanggal = "2026-11-09",
-                status = "DRAFT",
-                jenisTransaksi = "TUNAI",
+                status = "TUNAI",
                 details = listOf(InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 25000.0)),
             )
         }
@@ -346,8 +344,7 @@ class InvoiceOutletFormViewModelTest {
             it.copy(
                 outletId = 1,
                 tanggal = "2026-11-09",
-                status = "DRAFT",
-                jenisTransaksi = "TUNAI",
+                status = "TUNAI",
                 details = listOf(InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 25000.0)),
             )
         }
@@ -383,8 +380,7 @@ class InvoiceOutletFormViewModelTest {
             it.copy(
                 outletId = 1,
                 tanggal = "2026-11-09",
-                status = "DRAFT",
-                jenisTransaksi = "TUNAI",
+                status = "TUNAI",
                 details = listOf(InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 25000.0)),
             )
         }
@@ -393,7 +389,7 @@ class InvoiceOutletFormViewModelTest {
         viewModel.submit()
         viewModel.submit()
 
-        deferred.complete(Result.Success(CreateInvoiceOutletOutcome.Created(InvoiceOutlet(id = 1, outletId = 1, outletName = "A", rencanaId = 10, tanggal = "2026-11-09", total = "1", status = "DRAFT", jenisTransaksi = "TUNAI", details = emptyList()))))
+        deferred.complete(Result.Success(CreateInvoiceOutletOutcome.Created(InvoiceOutlet(id = 1, outletId = 1, outletName = "A", rencanaId = 10, tanggal = "2026-11-09", total = "1", status = "TUNAI", jenisTransaksi = "TUNAI", details = emptyList()))))
         testScheduler.advanceUntilIdle()
 
         assertEquals(1, repo.createInvoiceCallCount)

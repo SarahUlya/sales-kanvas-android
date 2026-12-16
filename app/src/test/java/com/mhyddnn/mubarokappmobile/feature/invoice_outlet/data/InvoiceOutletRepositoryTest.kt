@@ -1,5 +1,6 @@
 package com.mhyddnn.mubarokappmobile.feature.invoice_outlet.data
 
+import org.junit.Assert.assertNotNull
 import android.content.ContextWrapper
 import com.google.gson.Gson
 import com.mhyddnn.mubarokappmobile.core.common.Result
@@ -139,13 +140,84 @@ class InvoiceOutletRepositoryTest {
     }
 
     @Test
+    fun createInvoice_withExistingPendingInvoiceSameOutletAndPlan_returnsError() = runBlocking {
+        val request = CreateInvoiceOutletRequest(
+            idOutlet = 8,
+            idRencana = 12,
+            tanggal = "2026-11-09",
+            status = "TUNAI",
+            detailInvoice = listOf(CreateInvoiceDetailRequest(idProduk = 3, idBatch = 31, qty = 2, harga = 50000.0)),
+        )
+        val existingEntity = SyncQueueEntity(
+            id = "uuid-existing",
+            owner = "tester",
+            kind = "invoice-outlet-create",
+            path = "invoice",
+            body = Gson().toJson(request),
+        )
+        val fakeQueueDao = FakeSyncQueueDao().apply {
+            observeList = listOf(existingEntity)
+        }
+        val fakeApi = FakeInvoiceOutletApi()
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = fakeQueueDao,
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val outcome = repository.createInvoice(sampleNewInvoice())
+
+        assertTrue("Outcome harus berupa Result.Error karena duplikasi pending", outcome is Result.Error)
+        val error = outcome as Result.Error
+        assertTrue(error.message.contains("sudah ada dalam antrean sinkronisasi"))
+        assertEquals(null, fakeApi.lastSentIdempotencyKey)
+    }
+
+    @Test
+    fun createInvoice_withExistingPendingInvoiceDifferentOutletOrPlan_succeeds() = runBlocking {
+        val request = CreateInvoiceOutletRequest(
+            idOutlet = 9,
+            idRencana = 12,
+            tanggal = "2026-11-09",
+            status = "TUNAI",
+            detailInvoice = listOf(CreateInvoiceDetailRequest(idProduk = 3, idBatch = 31, qty = 2, harga = 50000.0)),
+        )
+        val existingEntity = SyncQueueEntity(
+            id = "uuid-existing",
+            owner = "tester",
+            kind = "invoice-outlet-create",
+            path = "invoice",
+            body = Gson().toJson(request),
+        )
+        val fakeQueueDao = FakeSyncQueueDao().apply {
+            observeList = listOf(existingEntity)
+        }
+        val fakeApi = FakeInvoiceOutletApi()
+
+        val repository = InvoiceOutletRepoImpl(
+            api = fakeApi,
+            dao = FakeInvoiceOutletDao(),
+            syncQueueDao = fakeQueueDao,
+            sessionManager = FakeSessionManager("tester"),
+            syncScheduler = FakeSyncScheduler(),
+        )
+
+        val outcome = repository.createInvoice(sampleNewInvoice())
+
+        assertTrue("Outcome harus berupa Success karena outlet berbeda", outcome is Result.Success)
+        assertNotNull(fakeApi.lastSentIdempotencyKey)
+    }
+
+    @Test
     fun pendingInvoices_mapsQueueItemsWhenLoggedIn_andReturnsEmptyListWhenLoggedOut() = runBlocking {
         val request = CreateInvoiceOutletRequest(
             idOutlet = 8,
             idRencana = 12,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             detailInvoice = listOf(CreateInvoiceDetailRequest(idProduk = 3, idBatch = 31, qty = 2, harga = 50000.0)),
         )
         val queueItem = SyncQueueEntity(
@@ -252,7 +324,7 @@ class InvoiceOutletRepositoryTest {
     fun getMasterData_onlineFailureWithCache_returnsCachedDataWithOfflineMessage() = runBlocking {
         val fakeDao = FakeInvoiceOutletDao().apply {
             val cacheDto = InvoiceOutletMasterCacheDto(
-                outlets = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "Cache Toko")),
+                outlets = listOf(InvoiceOutletMasterDto(id = 8, name = "Cache Toko")),
             )
             masterEntities["tester"] = InvoiceOutletMasterEntity("tester", Gson().toJson(cacheDto))
         }
@@ -297,7 +369,7 @@ class InvoiceOutletRepositoryTest {
     fun cachedMasterData_isolationByOwner_returnsDataForActiveOwnerOnly() = runBlocking {
         val fakeDao = FakeInvoiceOutletDao().apply {
             val cacheDto = InvoiceOutletMasterCacheDto(
-                outlets = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "UserA Toko")),
+                outlets = listOf(InvoiceOutletMasterDto(id = 8, name = "UserA Toko")),
             )
             masterEntities["userA"] = InvoiceOutletMasterEntity("userA", Gson().toJson(cacheDto))
         }
@@ -509,8 +581,7 @@ class InvoiceOutletRepositoryTest {
         outletId = 8,
         rencanaId = 12,
         tanggal = "2026-11-09",
-        status = "DRAFT",
-        jenisTransaksi = "TUNAI",
+        status = "TUNAI",
         details = listOf(
             NewInvoiceOutletDetail(produkId = 3, batchId = 31, qty = 2, harga = 50000.0),
         ),
@@ -564,7 +635,7 @@ class InvoiceOutletRepositoryTest {
         var httpErrorCode: Int? = null
         var lastSentIdempotencyKey: String? = null
 
-        var outletsToReturn = listOf(com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto(id = 8, name = "Toko Mubarok"))
+        var outletsToReturn = listOf(InvoiceOutletMasterDto(id = 8, name = "Toko Mubarok"))
         var productsToReturn = listOf(InvoiceProdukDto(idProduk = 3, namaProduk = "Jenang", barcode = "123", satuan = "Pcs", status = "AKTIF"))
         var batchesToReturn = listOf(InvoiceBatchDto(idBatch = 31, idProduk = 3, kodeBatch = "B1", expiredDate = "2027-12-31", stok = 100))
         var planPagesToReturn = mutableMapOf<Int, com.mhyddnn.mubarokappmobile.feature.plan.data.PlanPageDto>()
@@ -586,7 +657,7 @@ class InvoiceOutletRepositoryTest {
             return Response.success(ApiResponse(data = sampleInvoiceDto(101)))
         }
 
-        override suspend fun getOutlets(): Response<ApiResponse<List<com.mhyddnn.mubarokappmobile.feature.plan.data.MasterOptionDto>>> {
+        override suspend fun getOutlets(): Response<ApiResponse<List<InvoiceOutletMasterDto>>> {
             if (throwIoException) throw IOException("Network error")
             return Response.success(ApiResponse(data = outletsToReturn))
         }

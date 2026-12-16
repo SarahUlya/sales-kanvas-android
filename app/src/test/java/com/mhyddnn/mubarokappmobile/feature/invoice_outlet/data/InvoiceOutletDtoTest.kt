@@ -133,8 +133,7 @@ class InvoiceOutletDtoTest {
             outletId = 8,
             rencanaId = 12,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             details = listOf(
                 NewInvoiceOutletDetail(
                     produkId = 3,
@@ -150,8 +149,7 @@ class InvoiceOutletDtoTest {
         assertEquals(8, request.idOutlet)
         assertEquals(12, request.idRencana)
         assertEquals("2026-11-09", request.tanggal)
-        assertEquals("DRAFT", request.status)
-        assertEquals("TUNAI", request.jenisTransaksi)
+        assertEquals("TUNAI", request.status)
         assertEquals(1, request.detailInvoice.size)
 
         val reqDetail = request.detailInvoice.single()
@@ -167,8 +165,7 @@ class InvoiceOutletDtoTest {
             idOutlet = 8,
             idRencana = 12,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             detailInvoice = listOf(
                 CreateInvoiceDetailRequest(idProduk = 3, idBatch = 31, qty = 2, harga = 50000.0),
                 CreateInvoiceDetailRequest(idProduk = 4, idBatch = 32, qty = 3, harga = 12500.50),
@@ -222,8 +219,7 @@ class InvoiceOutletDtoTest {
             idOutlet = 15,
             idRencana = 20,
             tanggal = "2026-11-10",
-            status = "DRAFT",
-            jenisTransaksi = "KREDIT",
+            status = "KREDIT",
             detailInvoice = emptyList(),
         )
 

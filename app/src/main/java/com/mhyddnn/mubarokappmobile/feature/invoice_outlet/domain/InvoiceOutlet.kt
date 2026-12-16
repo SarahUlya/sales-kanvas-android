@@ -34,7 +34,6 @@ data class NewInvoiceOutlet(
     val rencanaId: Int,
     val tanggal: String,
     val status: String,
-    val jenisTransaksi: String,
     val details: List<NewInvoiceOutletDetail>,
 )
 

@@ -119,7 +119,7 @@ private fun InvoiceOutletDetailContent(
                     StatusChip(
                         text = invoice.status,
                         tone = when (invoice.status.uppercase()) {
-                            "APPROVED", "SELESAI", "LUNAS" -> StatusTone.Success
+                            "APPROVED", "SELESAI", "LUNAS", "TUNAI" -> StatusTone.Success
                             "PENDING", "DRAFT", "KREDIT" -> StatusTone.Warning
                             "REJECTED", "BATAL" -> StatusTone.Danger
                             else -> StatusTone.Neutral

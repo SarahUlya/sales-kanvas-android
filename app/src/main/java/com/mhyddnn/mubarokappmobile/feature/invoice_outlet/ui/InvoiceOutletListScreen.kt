@@ -147,8 +147,8 @@ private fun InvoiceOutletList(
                             StatusChip(
                                 text = invoice.status,
                                 tone = when (invoice.status.uppercase()) {
-                                    "APPROVED", "SELESAI", "LUNAS" -> StatusTone.Success
-                                    "PENDING", "DRAFT" -> StatusTone.Warning
+                                    "APPROVED", "SELESAI", "LUNAS", "TUNAI" -> StatusTone.Success
+                                    "PENDING", "DRAFT", "KREDIT" -> StatusTone.Warning
                                     "REJECTED", "BATAL" -> StatusTone.Danger
                                     else -> StatusTone.Neutral
                                 }
@@ -247,7 +247,7 @@ private fun InvoiceOutletListPreview() {
                             rencanaId = 11,
                             tanggal = "2026-11-09",
                             total = "Rp 750.000",
-                            status = "DRAFT",
+                            status = "KREDIT",
                             jenisTransaksi = "KREDIT",
                             details = emptyList(),
                         ),

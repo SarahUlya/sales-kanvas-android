@@ -108,6 +108,19 @@ class InvoiceOutletRepoImpl @Inject constructor(
     ): Result<CreateInvoiceOutletOutcome> {
         val owner = owner() ?: return Result.Error("Belum login")
         val request = invoice.toRequest()
+
+        val pendingItems = syncQueueDao.observe(owner, KIND_INVOICE_OUTLET_CREATE).first()
+        val hasDuplicate = pendingItems.any { item ->
+            val existingReq = runCatching {
+                gson.fromJson(item.body, CreateInvoiceOutletRequest::class.java)
+            }.getOrNull()
+            existingReq != null && existingReq.idRencana == invoice.rencanaId && existingReq.idOutlet == invoice.outletId
+        }
+
+        if (hasDuplicate) {
+            return Result.Error("Invoice untuk outlet ini pada rencana tersebut sudah ada dalam antrean sinkronisasi. Harap selesaikan atau hapus antrean sebelumnya terlebih dahulu.")
+        }
+
         val key = UUID.randomUUID().toString()
 
         val result = safeApiCall {
@@ -158,17 +171,25 @@ class InvoiceOutletRepoImpl @Inject constructor(
     override suspend fun getMasterData(): Result<InvoiceOutletMasterData> {
         val owner = owner()
         val fresh = fetchMasterData()
+
         if (fresh is Result.Success) {
-            owner?.let { dao.upsertMaster(InvoiceOutletMasterEntity(it, gson.toJson(fresh.data))) }
+            owner?.let {
+                dao.upsertMaster(InvoiceOutletMasterEntity(it, gson.toJson(fresh.data)))
+            }
+
             return Result.Success(fresh.data.toDomain())
         }
+
         val error = fresh as Result.Error
+
         val cached = owner?.let { dao.getMaster(it) }
             ?: return error.copy(
                 message = "${error.message} Buka form ini sekali saat online agar bisa dipakai offline.",
             )
+
         return Result.Success(
-            gson.fromJson(cached.json, InvoiceOutletMasterCacheDto::class.java).toDomain(error.message),
+            gson.fromJson(cached.json, InvoiceOutletMasterCacheDto::class.java)
+                .toDomain(error.message),
         )
     }
 

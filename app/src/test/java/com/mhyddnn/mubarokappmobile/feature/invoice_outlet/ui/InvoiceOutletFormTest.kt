@@ -18,7 +18,6 @@ class InvoiceOutletFormTest {
             outletId = null,
             tanggal = "",
             status = "",
-            jenisTransaksi = "",
             stokSalesList = listOf(
                 sampleStokSales(idBatch = 31, idProduk = 3, stok = 50),
             ),
@@ -34,7 +33,6 @@ class InvoiceOutletFormTest {
                 "id_outlet",
                 "tanggal",
                 "status",
-                "jenis_transaksi",
                 "detailInvoice.0.id_produk",
                 "detailInvoice.0.id_batch",
             ),
@@ -48,8 +46,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = listOf(
                 sampleStokSales(idBatch = 31, idProduk = 3, stok = 50),
             ),
@@ -68,20 +65,19 @@ class InvoiceOutletFormTest {
     }
 
     @Test
-    fun toNewInvoiceOutlet_invalidJenisTransaksi_returnsError() {
+    fun toNewInvoiceOutlet_invalidStatus_returnsError() {
         val state = InvoiceOutletFormUiState(
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "CREDIT_CARD",
+            status = "INVALID_STATUS",
             details = listOf(InvoiceDetailRow(produkId = 3, batchId = 31, qty = 1, harga = 50000.0)),
         )
 
         val (invoice, errors) = state.toNewInvoiceOutlet()
 
         assertNull(invoice)
-        assertEquals("Jenis transaksi tidak valid", errors["jenis_transaksi"])
+        assertEquals("Status tidak valid", errors["status"])
     }
 
     @Test
@@ -94,8 +90,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 31, qty = 15, harga = 50000.0),
@@ -118,8 +113,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 31, qty = 4, harga = 50000.0),
@@ -144,8 +138,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 31, qty = 6, harga = 50000.0),
@@ -171,8 +164,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 31, qty = 6, harga = 50000.0),
@@ -196,8 +188,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 99, qty = 2, harga = 50000.0),
@@ -220,8 +211,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 4, batchId = 31, qty = 2, harga = 50000.0),
@@ -244,8 +234,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 3, batchId = 31, qty = 2, harga = 50000.0),
@@ -259,8 +248,7 @@ class InvoiceOutletFormTest {
         assertEquals(8, invoice!!.outletId)
         assertEquals(12, invoice.rencanaId)
         assertEquals("2026-11-09", invoice.tanggal)
-        assertEquals("DRAFT", invoice.status)
-        assertEquals("TUNAI", invoice.jenisTransaksi)
+        assertEquals("TUNAI", invoice.status)
         assertEquals(1, invoice.details.size)
 
         val detail = invoice.details.single()
@@ -280,8 +268,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = stokSalesList,
             details = listOf(
                 InvoiceDetailRow(produkId = 999, batchId = 31, qty = 2, harga = 50000.0),
@@ -300,8 +287,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             isLoadingStokSales = true,
             stokSalesList = emptyList(),
             details = listOf(
@@ -321,8 +307,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             isLoadingStokSales = false,
             stokSalesList = emptyList(),
             details = listOf(
@@ -343,8 +328,7 @@ class InvoiceOutletFormTest {
             rencanaId = 12,
             outletId = 8,
             tanggal = "2026-11-09",
-            status = "DRAFT",
-            jenisTransaksi = "TUNAI",
+            status = "TUNAI",
             stokSalesList = listOf(
                 sampleStokSales(idBatch = 31, idProduk = 3, stok = 50),
             ),
@@ -359,7 +343,7 @@ class InvoiceOutletFormTest {
         val requestBodyJson = Gson().toJson(invoice!!.toRequest())
 
         assertEquals(
-            """{"id_outlet":8,"id_rencana":12,"tanggal":"2026-11-09","status":"DRAFT","jenis_transaksi":"TUNAI","detailInvoice":[{"id_produk":3,"id_batch":31,"qty":2,"harga":50000.0}]}""",
+            """{"id_outlet":8,"id_rencana":12,"tanggal":"2026-11-09","status":"TUNAI","detailInvoice":[{"id_produk":3,"id_batch":31,"qty":2,"harga":50000.0}]}""",
             requestBodyJson,
         )
     }

@@ -212,9 +212,6 @@ data class CreateInvoiceOutletRequest(
     @SerializedName("status")
     val status: String,
 
-    @SerializedName("jenis_transaksi")
-    val jenisTransaksi: String,
-
     @SerializedName("detailInvoice")
     val detailInvoice: List<CreateInvoiceDetailRequest>
 )
@@ -307,7 +304,6 @@ fun NewInvoiceOutlet.toRequest(): CreateInvoiceOutletRequest = CreateInvoiceOutl
     idRencana = rencanaId,
     tanggal = tanggal,
     status = status,
-    jenisTransaksi = jenisTransaksi,
     detailInvoice = details.map { detail ->
         CreateInvoiceDetailRequest(
             idProduk = detail.produkId,
@@ -348,7 +344,7 @@ fun SyncQueueEntity.toPendingInvoiceOutlet(): PendingInvoiceOutlet {
 // ==================== MASTER DATA CACHE DTO & MAPPER ====================
 
 data class InvoiceOutletMasterCacheDto(
-    val outlets: List<MasterOptionDto>? = null,
+    val outlets: List<InvoiceOutletMasterDto>? = null,
     val plans: List<PlanDto>? = null,
     val products: List<InvoiceProdukDto>? = null,
     val batches: List<InvoiceBatchDto>? = null,
@@ -359,7 +355,7 @@ fun InvoiceOutletMasterCacheDto.toDomain(offlineMessage: String? = null): Invoic
         outlets = outlets.orEmpty().map { dto ->
             InvoiceOutletOption(
                 id = dto.id,
-                name = dto.name ?: "#${dto.id}",
+                name = dto.name ?: "#${dto.id}"
             )
         },
         plans = plans.orEmpty().map { dto ->
@@ -436,6 +432,14 @@ data class CreatePembayaranInvoiceRequest(
 
     @SerializedName("metode")
     val metode: String,
+)
+
+data class InvoiceOutletMasterDto(
+    @SerializedName("id_outlet")
+    val id: Int = 0,
+
+    @SerializedName("nama_outlet")
+    val name: String? = null,
 )
 
 fun PembayaranInvoiceDto.toDomain(): PembayaranInvoice = PembayaranInvoice(

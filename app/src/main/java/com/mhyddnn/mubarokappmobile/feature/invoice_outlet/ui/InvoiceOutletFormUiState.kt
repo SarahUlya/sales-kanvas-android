@@ -23,15 +23,14 @@ data class InvoiceOutletFormUiState(
     val rencanaId: Int? = null,
     val outletId: Int? = null,
     val tanggal: String = Formatters.toApiDate(LocalDate.now()),
-    val status: String = "DRAFT",
-    val jenisTransaksi: String = "TUNAI",
+    val status: String = "TUNAI",
     val isLoadingStokSales: Boolean = false,
     val stokSalesList: List<InvoiceStokSales> = emptyList(),
     val stokSalesError: String? = null,
     val details: List<InvoiceDetailRow> = listOf(InvoiceDetailRow()),
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
-    /** Key = Backend Zod JSON path (`id_rencana`, `id_outlet`, `tanggal`, `status`, `jenis_transaksi`, `detailInvoice.0.id_produk`, dll.) */
+    /** Key = Backend Zod JSON path (`id_rencana`, `id_outlet`, `tanggal`, `status`, `detailInvoice.0.id_produk`, dll.) */
     val fieldErrors: Map<String, String> = emptyMap(),
     val createdInvoiceId: Int? = null,
     val queued: Boolean = false,
@@ -47,7 +46,7 @@ private const val REQUIRED = "Wajib diisi"
  * Mengembalikan [Pair] berisi:
  * - [NewInvoiceOutlet] jika validasi sukses (dan error map kosong).
  * - null dan map error jika ada field tidak valid, dengan key persis sesuai JSON path Zod Backend
- *   (`id_rencana`, `id_outlet`, `tanggal`, `status`, `jenis_transaksi`, `detailInvoice.0.id_produk`, dll.).
+ *   (`id_rencana`, `id_outlet`, `tanggal`, `status`, `detailInvoice.0.id_produk`, dll.).
  */
 fun InvoiceOutletFormUiState.toNewInvoiceOutlet(): Pair<NewInvoiceOutlet?, Map<String, String>> {
     val errors = buildMap {
@@ -73,12 +72,8 @@ fun InvoiceOutletFormUiState.toNewInvoiceOutlet(): Pair<NewInvoiceOutlet?, Map<S
 
         if (status.isBlank()) {
             put("status", REQUIRED)
-        }
-
-        if (jenisTransaksi.isBlank()) {
-            put("jenis_transaksi", REQUIRED)
-        } else if (jenisTransaksi !in setOf("TUNAI", "KREDIT", "SAMPLE")) {
-            put("jenis_transaksi", "Jenis transaksi tidak valid")
+        } else if (status !in setOf("TUNAI", "KREDIT")) {
+            put("status", "Status tidak valid")
         }
 
         if (details.isEmpty()) {
@@ -150,7 +145,6 @@ fun InvoiceOutletFormUiState.toNewInvoiceOutlet(): Pair<NewInvoiceOutlet?, Map<S
         rencanaId = rencanaId!!,
         tanggal = tanggal,
         status = status,
-        jenisTransaksi = jenisTransaksi,
         details = details.map {
             NewInvoiceOutletDetail(
                 produkId = it.produkId!!,
